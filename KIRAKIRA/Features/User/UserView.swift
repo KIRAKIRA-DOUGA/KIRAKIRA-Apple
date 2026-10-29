@@ -5,7 +5,7 @@ struct UserView: View {
     let animationNamespace: Namespace.ID
 
     @Environment(GlobalStateManager.self) private var globalStateManager
-    @State private var authManager = AuthManager.shared
+    @Environment(AppServices.self) private var services
     @State private var viewModel = UserProfileViewModel()
     @State private var avatarTransitionSource = ZoomTransitionSource()
 
@@ -20,7 +20,7 @@ struct UserView: View {
         self.animationNamespace = animationNamespace
     }
 
-    private var resolvedUID: Int? { uid ?? authManager.credentials?.uid }
+    private var resolvedUID: Int? { uid ?? services.auth.credentials?.uid }
 
     var body: some View {
         Group {
@@ -37,13 +37,13 @@ struct UserView: View {
                 }
             }
         }
-        .task(id: resolvedUID) {
+        .task(id: UserProfileLoadKey(uid: resolvedUID, sessionID: services.auth.session.snapshot.id)) {
             guard let resolvedUID else { return }
-            await viewModel.load(uid: resolvedUID)
+            await load(uid: resolvedUID)
         }
         .onChange(of: globalStateManager.isShowingSettings) { wasPresented, isPresented in
             guard wasPresented, !isPresented, let resolvedUID else { return }
-            Task { await viewModel.load(uid: resolvedUID) }
+            Task { await load(uid: resolvedUID) }
         }
         .confirmationDialog(
             String(localized: .userBlockConfirmTitle),
@@ -51,7 +51,7 @@ struct UserView: View {
             titleVisibility: .visible
         ) {
             Button(.userBlock, role: .destructive) {
-                Task { await viewModel.toggleBlock() }
+                Task { await toggleBlock() }
             }
             Button(.actionCancel, role: .cancel) {}
         } message: {
@@ -63,7 +63,7 @@ struct UserView: View {
             titleVisibility: .visible
         ) {
             Button(.userHide, role: .destructive) {
-                Task { await viewModel.toggleHidden() }
+                Task { await toggleHidden() }
             }
             Button(.actionCancel, role: .cancel) {}
         } message: {
@@ -87,24 +87,31 @@ struct UserView: View {
 
     @ViewBuilder
     private func userContent(uid: Int) -> some View {
-        switch viewModel.profileState {
-        case .idle, .loading(previous: nil):
+        if viewModel.loadedSessionID != services.auth.session.snapshot.id || viewModel.uid != uid {
             LoadingView()
-                .refreshable { await viewModel.load(uid: uid) }
-        case .success(let profile), .loading(previous: .some(let profile)):
-            profileContent(profile: profile, uid: uid)
-                .refreshable {
-                    await viewModel.load(uid: uid)
-                }
-                .toolbar { toolbarContent(profile: profile) }
-                .ignoresSafeArea(edges: .top)
-                .scrollEdgeEffectHidden(isBannerVisible, for: .top)
-        case .empty:
+        } else if viewModel.isBlocked {
             blockedContent(uid: uid)
-        case .error(let message):
-            ErrorView(errorMessage: message)
-                .refreshable { await viewModel.load(uid: uid) }
+        } else {
+            switch viewModel.profileState {
+            case .idle, .loading(previous: nil):
+                LoadingView()
+                    .refreshable { await load(uid: uid) }
+            case .success(let profile), .loading(previous: .some(let profile)):
+                profileContent(profile: profile, uid: uid)
+                    .refreshable {
+                        await load(uid: uid)
+                    }
+                    .toolbar { toolbarContent(profile: profile) }
+                    .ignoresSafeArea(edges: .top)
+                    .scrollEdgeEffectHidden(isBannerVisible, for: .top)
+            case .empty:
+                blockedContent(uid: uid)
+            case .error(let message):
+                ErrorView(errorMessage: message)
+                    .refreshable { await load(uid: uid) }
+            }
         }
+
     }
 
     @ViewBuilder
@@ -254,7 +261,7 @@ struct UserView: View {
 
                 Button {
                     requireAuthentication {
-                        Task { await viewModel.toggleFollow() }
+                        Task { await toggleFollow() }
                     }
                 } label: {
                     if viewModel.isRelationshipLoading {
@@ -267,7 +274,7 @@ struct UserView: View {
                         )
                     }
                 }
-                .disabled(viewModel.isBlocked || viewModel.isBlockedByOther)
+                .disabled(viewModel.isRelationshipLoading || viewModel.isBlocked || viewModel.isBlockedByOther)
             }
         }
         .buttonStyle(.bordered)
@@ -301,7 +308,7 @@ struct UserView: View {
                 Label(message, systemImage: "exclamationmark.triangle")
             } description: {
                 Button(.errorTryAgain) {
-                    Task { await viewModel.load(uid: uid) }
+                    Task { await load(uid: uid) }
                 }
             }
             .frame(minHeight: 240)
@@ -330,7 +337,7 @@ struct UserView: View {
                     Button {
                         requireAuthentication {
                             if viewModel.isHidden {
-                                Task { await viewModel.toggleHidden() }
+                                Task { await toggleHidden() }
                             } else {
                                 isShowingHideConfirmation = true
                             }
@@ -347,7 +354,7 @@ struct UserView: View {
                     Button(role: viewModel.isBlocked ? nil : .destructive) {
                         requireAuthentication {
                             if viewModel.isBlocked {
-                                Task { await viewModel.toggleBlock() }
+                                Task { await toggleBlock() }
                             } else {
                                 isShowingBlockConfirmation = true
                             }
@@ -379,7 +386,7 @@ struct UserView: View {
         } description: {
             if viewModel.isBlocked {
                 Button {
-                    Task { await viewModel.toggleBlock() }
+                    Task { await toggleBlock() }
                 } label: {
                     if viewModel.isRelationshipLoading {
                         ProgressView()
@@ -389,16 +396,47 @@ struct UserView: View {
                     }
                 }
                 .buttonStyle(.bordered)
+                .disabled(viewModel.isRelationshipLoading)
             } else {
                 Button(.errorTryAgain) {
-                    Task { await viewModel.load(uid: uid) }
+                    Task { await load(uid: uid) }
                 }
             }
         }
     }
 
+    private func load(uid: Int) async {
+        await viewModel.load(
+            uid: uid,
+            apiService: services.apiService,
+            session: services.auth.session,
+            relationships: services.relationships
+        )
+    }
+
+    private func toggleFollow() async {
+        guard let resolvedUID else { return }
+        await services.relationships.toggleFollow(uid: resolvedUID)
+    }
+
+    private func toggleBlock() async {
+        guard let resolvedUID else { return }
+        let snapshot = services.auth.session.snapshot
+        await services.relationships.toggleBlock(uid: resolvedUID)
+        guard services.auth.session.snapshot.id == snapshot.id else { return }
+        let relationship = services.relationships.relationship(for: resolvedUID)
+        if !relationship.isBlocked, relationship.errorMessage == nil {
+            await load(uid: resolvedUID)
+        }
+    }
+
+    private func toggleHidden() async {
+        guard let resolvedUID else { return }
+        await services.relationships.toggleHidden(uid: resolvedUID)
+    }
+
     private func requireAuthentication(_ action: () -> Void) {
-        if authManager.isAuthenticated {
+        if services.auth.isAuthenticated {
             action()
         } else {
             globalStateManager.isShowingLogin = true
@@ -411,7 +449,7 @@ private enum UserViewTab: Hashable {
     case collections
 }
 
-#Preview {
+#Preview(traits: .commonPreviewTrait) {
     @Previewable @Namespace var animationNamespace
     NavigationStack {
         UserView(uid: 1, animationNamespace: animationNamespace)

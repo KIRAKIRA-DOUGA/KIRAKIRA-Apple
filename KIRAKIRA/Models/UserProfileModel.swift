@@ -19,7 +19,7 @@ struct PublicUserProfile: Codable, Equatable {
     }
 }
 
-struct GetPublicUserResponseDTO: Codable {
+nonisolated struct GetPublicUserResponseDTO: Codable {
     let success: Bool
     let message: String?
     let result: PublicUserProfile?
@@ -28,7 +28,7 @@ struct GetPublicUserResponseDTO: Codable {
     let isHidden: Bool
 }
 
-struct GetUserVideosResponseDTO: Codable {
+nonisolated struct GetUserVideosResponseDTO: Codable {
     let success: Bool
     let message: String?
     let videosCount: Int
@@ -38,23 +38,23 @@ struct GetUserVideosResponseDTO: Codable {
     let isHidden: Bool
 }
 
-struct FollowUserRequestDTO: Codable {
+nonisolated struct FollowUserRequestDTO: Codable {
     let followingUid: Int
 }
 
-struct UnfollowUserRequestDTO: Codable {
+nonisolated struct UnfollowUserRequestDTO: Codable {
     let unfollowingUid: Int
 }
 
-struct BlockUserRequestDTO: Codable {
+nonisolated struct BlockUserRequestDTO: Codable {
     let blockUid: Int
 }
 
-struct HideUserRequestDTO: Codable {
+nonisolated struct HideUserRequestDTO: Codable {
     let hideUid: Int
 }
 
-struct UserActionResponseDTO: Codable {
+nonisolated struct UserActionResponseDTO: Codable {
     let success: Bool
     let message: String?
 }
@@ -76,7 +76,7 @@ struct FollowListUser: Codable, Identifiable, Equatable {
     }
 }
 
-struct GetFollowListResponseDTO: Codable {
+nonisolated struct GetFollowListResponseDTO: Codable {
     let success: Bool
     let message: String?
     let totalCount: Int?

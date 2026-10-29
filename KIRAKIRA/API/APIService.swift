@@ -1,20 +1,15 @@
 import Foundation
 import OSLog
 
-protocol APIServiceProtocol {
-    func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T
-    func request<T: Decodable, U: Encodable>(_ endpoint: Endpoint, body: U?) async throws -> T
-}
-
 actor APIService: APIServiceProtocol {
-    static let shared = APIService()
-
+    private let session: URLSession
     private let decoder: JSONDecoder
     private let encoder: JSONEncoder
 
     private let logger = Logger(subsystem: "moe.kirakira", category: "API")
 
-    private init() {
+    init(session: URLSession = URLSession(configuration: .ephemeral)) {
+        self.session = session
         self.decoder = JSONDecoder()
         self.decoder.dateDecodingStrategy = .millisecondsSince1970
 
@@ -22,27 +17,19 @@ actor APIService: APIServiceProtocol {
         self.encoder.dateEncodingStrategy = .millisecondsSince1970
     }
 
-    func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
-        return try await performRequest(endpoint, body: nil as String?)
+    func request<T: Decodable & Sendable>(_ endpoint: Endpoint, credentials: Credentials?, bootstrapHint: String?)
+        async throws -> T
+    {
+        return try await request(endpoint, body: nil as String?, credentials: credentials, bootstrapHint: bootstrapHint)
     }
 
-    func request<T: Decodable, U: Encodable>(_ endpoint: Endpoint, body: U?) async throws -> T {
-        return try await performRequest(endpoint, body: body)
-    }
-
-    func request<T: Decodable, U: Encodable>(
+    func request<T: Decodable & Sendable, U: Encodable & Sendable>(
         _ endpoint: Endpoint,
         body: U?,
-        authenticatedWith credentials: Credentials
+        credentials: Credentials?,
+        bootstrapHint: String?
     ) async throws -> T {
-        return try await performRequest(endpoint, body: body, credentialsOverride: credentials)
-    }
-
-    private func performRequest<T: Decodable, U: Encodable>(
-        _ endpoint: Endpoint,
-        body: U?,
-        credentialsOverride: Credentials? = nil
-    ) async throws -> T {
+        try Task.checkCancellation()
         guard let url = await endpoint.url else {
             logger.error("Invalid URL for endpoint")
             throw APIError.invalidURL
@@ -54,17 +41,15 @@ actor APIService: APIServiceProtocol {
         var request = URLRequest(url: url)
         request.httpMethod = await endpoint.method.rawValue.uppercased()
 
-        // Get credentials from AuthManager
-        let requestCredentials: Credentials?
-        if let credentialsOverride {
-            requestCredentials = credentialsOverride
-        } else {
-            requestCredentials = await AuthManager.shared.credentials
-        }
-        if let credentials = requestCredentials {
-            let cookie = await credentials.cookieString
+        // Authentication belongs to the captured calling session, never a global account lookup.
+        if let credentials {
+            var cookie =
+                "email=\(credentials.email); token=\(credentials.token); uid=\(credentials.uid); uuid=\(credentials.uuid)"
+            if let bootstrapHint { cookie += "; user-data-bootstrap-hint=\(bootstrapHint)" }
             request.setValue(cookie, forHTTPHeaderField: "Cookie")
         }
+        // Prevent URLSession cookie storage from silently authenticating guest requests.
+        request.httpShouldHandleCookies = false
 
         // Set body for POST requests
         if let body {
@@ -75,10 +60,11 @@ actor APIService: APIServiceProtocol {
         let responseData: Data
         let response: URLResponse
         do {
-            (responseData, response) = try await URLSession.shared.data(for: request)
+            (responseData, response) = try await session.data(for: request)
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         }
+        try Task.checkCancellation()
         logger.info("Received response from \(url.absoluteString)")
 
         // TODO: Handle 401 unauthorized globally

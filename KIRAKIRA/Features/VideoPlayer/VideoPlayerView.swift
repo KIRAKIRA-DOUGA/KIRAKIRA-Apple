@@ -8,14 +8,14 @@ struct VideoPlayerView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @State private var authManager = AuthManager.shared
+    @Environment(AppServices.self) private var services
     @State private var isShowingLogin = false
     @State private var isShowingEditTag = false
     @State private var viewModel = VideoViewModel()
     @State private var commentViewModel = CommentViewModel()
     @State private var danmakuViewModel = DanmakuViewModel()
-    @State private var historyManager = BrowsingHistoryManager.shared
-    @State private var playbackHistoryController = VideoPlaybackHistoryController()
+    private var historyManager: BrowsingHistoryManager { services.history }
+    @State private var playbackHistoryController: VideoPlaybackHistoryController?
     @State private var showingView: VideoPlayerTab = .info
     @Namespace private var namespace
     @State private var countLike = 0
@@ -25,9 +25,10 @@ struct VideoPlayerView: View {
     @State private var disliked = false
     @State private var collected = false
     @State private var player: AVPlayer?
-    @State private var uploaderIsFollowing = false
-    @State private var isUploaderFollowLoading = false
-    @State private var uploaderFollowError: String?
+    private var uploaderRelationship: UserRelationship? {
+        guard let uid = viewModel.state.value?.video.uploaderInfo?.uid else { return nil }
+        return services.relationships.relationship(for: uid)
+    }
 
     private func like() {
         liked = !liked
@@ -77,20 +78,32 @@ struct VideoPlayerView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.25), value: viewModel.state)
-            .task(id: videoId) {
+            .task(id: UserProfileLoadKey(uid: videoId, sessionID: services.auth.session.snapshot.id)) {
+                guard !Task.isCancelled else { return }
+                let sessionID = services.auth.session.snapshot.id
+                // Media and its history attachment belong to the session that loaded them.
+                player?.pause()
+                playbackHistoryController?.stop()
+                player = nil
+                playbackHistoryController = VideoPlaybackHistoryController(
+                    historyManager: services.history, session: services.auth.session
+                )
                 // Keep initial requests outside the size-class-dependent layout branches.
-                async let comments: Void = commentViewModel.fetch(of: videoId)
-                async let danmaku: Void = danmakuViewModel.fetch(of: videoId)
+                async let comments: Void = commentViewModel.fetch(
+                    of: videoId, apiService: services.apiService, session: services.auth.session)
+                async let danmaku: Void = danmakuViewModel.fetch(
+                    of: videoId, apiService: services.apiService, session: services.auth.session)
                 await historyManager.loadIfNeeded()
-                await viewModel.fetchVideo(of: videoId)
+                guard !Task.isCancelled, services.auth.session.snapshot.id == sessionID else { return }
+                await viewModel.fetchVideo(of: videoId, apiService: services.apiService, session: services.auth.session)
                 _ = await (comments, danmaku)
             }
             .onDisappear {
-                playbackHistoryController.stop()
+                playbackHistoryController?.stop()
             }
             .onChange(of: scenePhase) {
                 if scenePhase != .active {
-                    playbackHistoryController.flush()
+                    playbackHistoryController?.flush()
                 }
             }
             .toolbar {
@@ -110,13 +123,13 @@ struct VideoPlayerView: View {
             .alert(
                 String(localized: .errorOperationFailed),
                 isPresented: Binding(
-                    get: { uploaderFollowError != nil },
-                    set: { if !$0 { uploaderFollowError = nil } }
+                    get: { uploaderRelationship?.errorMessage != nil },
+                    set: { if !$0 { uploaderRelationship?.clearError() } }
                 )
             ) {
-                Button(.actionOk) { uploaderFollowError = nil }
+                Button(.actionOk) { uploaderRelationship?.clearError() }
             } message: {
-                Text(uploaderFollowError ?? String(localized: .errorRequestFailed))
+                Text(uploaderRelationship?.errorMessage ?? String(localized: .errorRequestFailed))
             }
         }
     }
@@ -157,6 +170,7 @@ struct VideoPlayerView: View {
 
     @ViewBuilder
     private func videoPlayer(video: VideoItem) -> some View {
+        let sessionID = services.auth.session.snapshot.id
         Group {
             if player != nil {
                 VideoPlayer(player: player)
@@ -167,9 +181,10 @@ struct VideoPlayerView: View {
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .layoutPriority(1)
                     .task {
+                        guard !Task.isCancelled, services.auth.session.snapshot.id == sessionID else { return }
                         if let url = video.videoPart.first?.m3u8URL {
                             let newPlayer = AVPlayer(url: url)
-                            playbackHistoryController.attach(
+                            playbackHistoryController?.attach(
                                 to: newPlayer,
                                 videoID: videoId,
                                 resumeAt: historyManager.resumePosition(for: videoId)
@@ -273,30 +288,39 @@ struct VideoPlayerView: View {
 
                 Spacer()
 
-                if let uploader = video.uploaderInfo, !uploader.isSelf {
-                    Button {
-                        if authManager.isAuthenticated {
-                            Task { await toggleUploaderFollow(uid: uploader.uid) }
-                        } else {
-                            isShowingLogin = true
+                if let uploader = video.uploaderInfo {
+                    let relationship = services.relationships.relationship(for: uploader.uid)
+                    if !relationship.isSelf {
+                        Button {
+                            if services.auth.isAuthenticated {
+                                Task { await services.relationships.toggleFollow(uid: uploader.uid) }
+                            } else {
+                                isShowingLogin = true
+                            }
+                        } label: {
+                            if relationship.isLoading {
+                                ProgressView()
+                                    .controlSize(.regular)
+                            } else {
+                                Label(
+                                    relationship.isFollowing ? .userFollowing : .userFollow,
+                                    systemImage: relationship.isFollowing ? "checkmark" : "plus"
+                                )
+                            }
                         }
-                    } label: {
-                        if isUploaderFollowLoading {
-                            ProgressView()
-                                .controlSize(.regular)
-                        } else {
-                            Label(
-                                uploaderIsFollowing ? .userFollowing : .userFollow,
-                                systemImage: uploaderIsFollowing ? "checkmark" : "plus"
-                            )
-                        }
+                        .buttonStyle(.bordered)
+                        .disabled(relationship.isLoading || relationship.isBlocked || relationship.isBlockedByOther)
                     }
-                    .buttonStyle(.bordered)
-                    .disabled(isUploaderFollowLoading)
                 }
             }
-            .task(id: video.uploaderInfo?.uid) {
-                uploaderIsFollowing = video.uploaderInfo?.isFollowing ?? false
+            .task(id: UserProfileLoadKey(uid: video.uploaderInfo?.uid, sessionID: services.auth.session.snapshot.id)) {
+                guard let uploader = video.uploaderInfo else { return }
+                services.relationships.seedUploader(
+                    uid: uploader.uid,
+                    isFollowing: uploader.isFollowing,
+                    isSelf: uploader.isSelf,
+                    session: services.auth.session.snapshot
+                )
             }
 
             VStack(alignment: .leading, spacing: 16) {
@@ -418,52 +442,12 @@ struct VideoPlayerView: View {
         .padding()
     }
 
-    @MainActor
-    private func toggleUploaderFollow(uid: Int) async {
-        guard !isUploaderFollowLoading else { return }
-        isUploaderFollowLoading = true
-        uploaderFollowError = nil
-        defer { isUploaderFollowLoading = false }
-
-        do {
-            let response: UserActionResponseDTO
-            if uploaderIsFollowing {
-                response = try await APIService.shared.request(
-                    .unfollowUser,
-                    body: UnfollowUserRequestDTO(unfollowingUid: uid)
-                )
-            } else {
-                response = try await APIService.shared.request(
-                    .followUser,
-                    body: FollowUserRequestDTO(followingUid: uid)
-                )
-            }
-
-            guard response.success else {
-                throw VideoUploaderFollowError.server(response.message)
-            }
-            uploaderIsFollowing.toggle()
-        } catch {
-            uploaderFollowError = error.localizedDescription
-        }
-    }
-
     var comments: some View {
         CommentsView(videoId: videoId, commentViewModel: commentViewModel)
     }
 
     var danmaku: some View {
         DanmakuView(videoId: videoId, danmakuViewModel: danmakuViewModel)
-    }
-}
-
-private enum VideoUploaderFollowError: LocalizedError {
-    case server(String?)
-
-    var errorDescription: String? {
-        switch self {
-        case .server(let message): message ?? String(localized: .errorRequestFailed)
-        }
     }
 }
 

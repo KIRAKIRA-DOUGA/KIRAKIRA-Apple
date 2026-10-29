@@ -11,7 +11,8 @@ private final class AuthFlowState {
 
 struct AuthView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var authManager = AuthManager.shared
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
     @State private var flow = AuthFlowState()
     @State private var path = NavigationPath()
 
@@ -93,7 +94,8 @@ struct AuthView: View {
 private struct LoginEmailVerificationView: View {
     @Bindable var flow: AuthFlowState
     let dismissSheet: DismissAction
-    @State private var authManager = AuthManager.shared
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
     @State private var verificationCode = ""
 
     var body: some View {
@@ -114,7 +116,9 @@ private struct LoginEmailVerificationView: View {
                         email: flow.emailAddress,
                         password: flow.password,
                         verificationCode: verificationCode
-                    ) { dismissSheet() }
+                    ) {
+                        dismissSheet()
+                    }
                 }
             } label: {
                 if authManager.isLoading { ButtonProgressView() } else { Text(.logIn) }
@@ -135,7 +139,8 @@ private struct LoginEmailVerificationView: View {
 private struct LoginAuthenticatorVerificationView: View {
     @Bindable var flow: AuthFlowState
     let dismissSheet: DismissAction
-    @State private var authManager = AuthManager.shared
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
     @State private var verificationCode = ""
 
     var body: some View {
@@ -156,7 +161,9 @@ private struct LoginAuthenticatorVerificationView: View {
                         email: flow.emailAddress,
                         password: flow.password,
                         clientOtp: verificationCode
-                    ) { dismissSheet() }
+                    ) {
+                        dismissSheet()
+                    }
                 }
             } label: {
                 if authManager.isLoading { ButtonProgressView() } else { Text(.logIn) }
@@ -169,7 +176,8 @@ private struct LoginAuthenticatorVerificationView: View {
 private struct RegisterNameView: View {
     @Binding var path: NavigationPath
     @Bindable var flow: AuthFlowState
-    @State private var authManager = AuthManager.shared
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
 
     var body: some View {
         WizardForm(
@@ -208,7 +216,8 @@ private struct RegisterNameView: View {
 private struct RegisterCredentialsView: View {
     @Binding var path: NavigationPath
     @Bindable var flow: AuthFlowState
-    @State private var authManager = AuthManager.shared
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
 
     var body: some View {
         WizardForm(
@@ -245,7 +254,8 @@ private struct RegisterCredentialsView: View {
 private struct RegisterVerifyInvitationCodeView: View {
     @Binding var path: NavigationPath
     @Bindable var flow: AuthFlowState
-    @State private var authManager = AuthManager.shared
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
 
     var body: some View {
         WizardForm(systemImage: "gift", title: .verifyInvitationCode, subtitle: .verifyInvitationCodeDescription) {
@@ -277,7 +287,8 @@ private struct RegisterVerifyInvitationCodeView: View {
 private struct RegisterVerifyEmailView: View {
     @Binding var path: NavigationPath
     @Bindable var flow: AuthFlowState
-    @State private var authManager = AuthManager.shared
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
     @State private var verificationCode = ""
 
     var body: some View {
@@ -301,7 +312,9 @@ private struct RegisterVerifyEmailView: View {
                         password: flow.password,
                         invitationCode: flow.invitationCode,
                         verificationCode: verificationCode
-                    ) { path.append(AuthPath.registerSuccess) }
+                    ) {
+                        path.append(AuthPath.registerSuccess)
+                    }
                 }
             } label: {
                 if authManager.isLoading { ButtonProgressView() } else { Text(.actionContinue) }

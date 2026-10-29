@@ -2,8 +2,9 @@ import SwiftUI
 
 struct MyHistoryView: View {
     @Environment(GlobalStateManager.self) private var globalStateManager
-    @State private var authManager = AuthManager.shared
-    @State private var historyManager = BrowsingHistoryManager.shared
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
+    private var historyManager: BrowsingHistoryManager { services.history }
     @State private var searchText = ""
 
     var body: some View {
@@ -22,7 +23,7 @@ struct MyHistoryView: View {
         .refreshable {
             await historyManager.fetch()
         }
-        .task(id: authManager.credentials?.id) {
+        .task(id: authManager.session.snapshot.id) {
             await historyManager.fetch()
         }
     }
@@ -110,7 +111,8 @@ struct MyHistoryView: View {
         let grouped = Dictionary(grouping: items) {
             calendar.startOfDay(for: $0.lastUpdateDateTime)
         }
-        return grouped
+        return
+            grouped
             .map { HistoryDaySection(date: $0.key, items: $0.value) }
             .sorted { $0.date > $1.date }
     }
@@ -159,7 +161,8 @@ private struct HistoryVideoRow: View {
                         let duration = item.duration
                     {
                         Label {
-                            Text(verbatim: "\(position.formatted(.timeInterval)) / \(duration.formatted(.timeInterval))")
+                            Text(
+                                verbatim: "\(position.formatted(.timeInterval)) / \(duration.formatted(.timeInterval))")
                         } icon: {
                             Image(systemName: "play.fill")
                         }

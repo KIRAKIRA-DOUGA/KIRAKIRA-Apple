@@ -4,8 +4,9 @@ struct MainView: View {
     @Environment(GlobalStateManager.self) private var globalStateManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppSetting(\.tabViewCustomization) private var tabViewCustomization
-    @State private var authManager = AuthManager.shared
-    @State var searchText: String = ""
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
+    @State private var searchText: String = ""
     @Namespace private var animationNamespace
 
     var body: some View {
@@ -94,14 +95,14 @@ struct MainView: View {
                 }
             } label: {
                 Label {
-                    if let account = authManager.credentials {
+                    if let account = authManager.currentAccount {
                         Text(verbatim: account.displayName).fontWeight(.medium)
                     } else {
                         Text(.logIn).fontWeight(.medium)
                     }
                     Spacer()
                 } icon: {
-                    UserAvatarView(imageId: authManager.credentials?.avatar)
+                    UserAvatarView(imageId: authManager.currentAccount?.avatar)
                         .frame(width: 30, height: 30)
                 }
             }

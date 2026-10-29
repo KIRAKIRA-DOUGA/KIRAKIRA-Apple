@@ -1,11 +1,11 @@
 import Foundation
 
-struct VideoRequestCommentDTO: Codable {
+nonisolated struct VideoRequestCommentDTO: Codable {
     let videoCommentCount: Int
     let videoCommentList: [VideoCommentDTO]
 }
 
-struct VideoCommentDTO: Codable, Identifiable, Equatable {
+nonisolated struct VideoCommentDTO: Codable, Identifiable, Equatable {
     let _id: String
     let text: String  // the comment text
     let commentIndex: Int

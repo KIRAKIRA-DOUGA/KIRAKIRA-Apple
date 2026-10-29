@@ -3,7 +3,8 @@ import SwiftUI
 struct FollowingFeedView: View {
     @Environment(GlobalStateManager.self) private var globalStateManager
     @Environment(\.horizontalSizeClass) private var horizontalSize
-    @State private var authManager = AuthManager.shared
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
 
     var body: some View {
         NavigationStack {
@@ -26,7 +27,7 @@ struct FollowingFeedView: View {
             loginPrompt
         }
     }
-    
+
     @ViewBuilder
     private var followingFeed: some View {
         ScrollView {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct SmartDateFormatStyle: FormatStyle {
+nonisolated struct SmartDateFormatStyle: FormatStyle {
     var absoluteThresholdInDays: Int = 7
 
     func format(_ value: Date) -> String {

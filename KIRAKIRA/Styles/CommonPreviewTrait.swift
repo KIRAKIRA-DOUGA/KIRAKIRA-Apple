@@ -4,6 +4,7 @@ struct CommonPreviewTrait: PreviewModifier {
     struct Context {
         let globalState: GlobalStateManager
         let defaults: UserDefaults
+        let services: AppServices
     }
 
     static func makeSharedContext() throws -> Context {
@@ -13,13 +14,17 @@ struct CommonPreviewTrait: PreviewModifier {
 
         return Context(
             globalState: GlobalStateManager(),
-            defaults: defaults
+            defaults: defaults,
+            services: AppServices(
+                apiService: PreviewAPIService(), credentialStore: PreviewCredentialStore(), defaults: defaults
+            )
         )
     }
 
     func body(content: Content, context: Context) -> some View {
         content
             .environment(context.globalState)
+            .environment(context.services)
             .defaultAppStorage(context.defaults)
     }
 }

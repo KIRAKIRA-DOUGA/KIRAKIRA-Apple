@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HomeView: View {
+    @Environment(AppServices.self) private var services
     @Environment(\.horizontalSizeClass) private var horizontalSize
     @Environment(GlobalStateManager.self) private var globalStateManager
     @State private var homeVideoViewModel = HomeVideoViewModel()
@@ -29,11 +30,11 @@ struct HomeView: View {
             .animation(.easeInOut(duration: 0.25), value: homeVideoViewModel.state)
             .animation(.easeInOut(duration: 0.25), value: globalStateManager.isSplashFinished)
             .navigationBarTitleDisplayMode(.large)
-            .task {
-                await homeVideoViewModel.fetch()
+            .task(id: services.auth.session.snapshot.id) {
+                await homeVideoViewModel.fetch(apiService: services.apiService, session: services.auth.session)
             }
             .refreshable {
-                await homeVideoViewModel.fetch()
+                await homeVideoViewModel.fetch(apiService: services.apiService, session: services.auth.session)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
