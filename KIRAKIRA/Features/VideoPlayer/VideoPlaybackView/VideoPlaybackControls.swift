@@ -28,18 +28,16 @@ struct VideoPlaybackControls: View {
 
     private var overlayControls: some View {
         ZStack {
-            HStack(spacing: 28) {
+            HStack(spacing: 16) {
                 Button {
                     model.skip(by: -10)
                 } label: {
                     Label("Skip backward 10 seconds", systemImage: "gobackward.10")
                         .labelStyle(.iconOnly)
-                        .font(.title2)
-                        .frame(width: 32, height: 32)
+                        .font(.title3)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
+                .frame(width: 48, height: 48)
                 .disabled(!model.canSeek)
 
                 Button {
@@ -48,11 +46,9 @@ struct VideoPlaybackControls: View {
                     Label(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill")
                         .labelStyle(.iconOnly)
                         .font(.title)
-                        .frame(width: 40, height: 40)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
+                .frame(width: 56, height: 56)
                 .disabled(!model.canPlay)
 
                 Button {
@@ -60,12 +56,10 @@ struct VideoPlaybackControls: View {
                 } label: {
                     Label("Skip forward 10 seconds", systemImage: "goforward.10")
                         .labelStyle(.iconOnly)
-                        .font(.title2)
-                        .frame(width: 32, height: 32)
+                        .font(.title3)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
+                .frame(width: 48, height: 48)
                 .disabled(!model.canSeek)
             }
 
@@ -75,12 +69,10 @@ struct VideoPlaybackControls: View {
                         Button(action: onClose) {
                             Label("Close", systemImage: "xmark")
                                 .labelStyle(.iconOnly)
-                                .font(.title3)
-                                .frame(width: 28, height: 28)
+                                .font(.body)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.circle)
-                        .controlSize(.large)
+                        .frame(width: 44, height: 44)
                     }
                     Spacer()
                     Button(action: toggleFullscreen) {
@@ -90,12 +82,10 @@ struct VideoPlaybackControls: View {
                                 ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
                         )
                         .labelStyle(.iconOnly)
-                        .font(.title3)
-                        .frame(width: 28, height: 28)
+                        .font(.body)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .controlSize(.large)
+                    .frame(width: 44, height: 44)
                 }
                 Spacer()
                 VideoPlaybackTimeline(
@@ -109,6 +99,9 @@ struct VideoPlaybackControls: View {
             }
             .padding(12)
         }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .buttonSizing(.flexible)
         .background {
             Button(action: model.toggleControls) {
                 Color.black.opacity(0.35)
@@ -166,14 +159,15 @@ struct VideoPlaybackControls: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .disabled(!model.canSeek)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(height: 64)
+            .frame(maxHeight: .infinity)
 
             Button(action: toggleFullscreen) {
                 Label("Exit fullscreen", systemImage: "arrow.down.right.and.arrow.up.left")
                     .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(height: 52)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.roundedRectangle(radius: 16))
