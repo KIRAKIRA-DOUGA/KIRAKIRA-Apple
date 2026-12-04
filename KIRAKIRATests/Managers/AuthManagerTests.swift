@@ -1,9 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 
 @testable import KIRAKIRA
 
+@Suite
 @MainActor
-final class AuthManagerTests: XCTestCase {
+struct AuthManagerTests {
+    @Test
     func testFailedLoginPersistencePreservesExistingAccountAndSession() async {
         let original = account(token: "old-token")
         let store = AuthTestCredentialStore(accounts: [original])
@@ -18,13 +21,14 @@ final class AuthManagerTests: XCTestCase {
         await api.respond(to: 0, json: loginResponse)
         let didLogin = await login.value
 
-        XCTAssertFalse(didLogin)
-        XCTAssertEqual(manager.accounts, [original])
-        XCTAssertEqual(store.accounts, [original])
-        XCTAssertEqual(manager.session.snapshot, originalSession)
-        XCTAssertNotNil(manager.errorMessage)
+        #expect(!(didLogin))
+        #expect(manager.accounts == [original])
+        #expect(store.accounts == [original])
+        #expect(manager.session.snapshot == originalSession)
+        #expect(manager.errorMessage != nil)
     }
 
+    @Test
     func testCancellationDuringProfileRefreshDoesNotUndoCommittedLogin() async {
         let store = AuthTestCredentialStore()
         let api = AuthTestAPIService()
@@ -38,13 +42,14 @@ final class AuthManagerTests: XCTestCase {
         await api.respond(to: 1, json: newProfileResponse)
         let didLogin = await login.value
 
-        XCTAssertTrue(didLogin)
-        XCTAssertTrue(manager.isAuthenticated)
-        XCTAssertEqual(manager.credentials?.token, "new-token")
-        XCTAssertEqual(store.accounts.first?.credentials.token, "new-token")
-        XCTAssertNil(manager.errorMessage)
+        #expect(didLogin)
+        #expect(manager.isAuthenticated)
+        #expect(manager.credentials?.token == "new-token")
+        #expect(store.accounts.first?.credentials.token == "new-token")
+        #expect(manager.errorMessage == nil)
     }
 
+    @Test
     func testFailedInitialReadCannotOverwritePersistedAccounts() async {
         let original = account(token: "old-token")
         let store = AuthTestCredentialStore(accounts: [original])
@@ -58,13 +63,14 @@ final class AuthManagerTests: XCTestCase {
         await api.respond(to: 0, json: loginResponse)
         let didLogin = await login.value
 
-        XCTAssertFalse(didLogin)
-        XCTAssertEqual(store.accounts, [original])
-        XCTAssertEqual(store.saveAttempts, 0)
-        XCTAssertEqual(manager.session.snapshot, originalSession)
-        XCTAssertNotNil(manager.errorMessage)
+        #expect(!(didLogin))
+        #expect(store.accounts == [original])
+        #expect(store.saveAttempts == 0)
+        #expect(manager.session.snapshot == originalSession)
+        #expect(manager.errorMessage != nil)
     }
 
+    @Test
     func testFailedMigrationCanRecoverBeforeLaterMutation() {
         let original = account(token: "old-token")
         let store = AuthTestCredentialStore(legacyAccount: original)
@@ -75,11 +81,12 @@ final class AuthManagerTests: XCTestCase {
         store.shouldFailSaving = false
         manager.removeAccounts(at: [])
 
-        XCTAssertEqual(manager.accounts, [original])
-        XCTAssertEqual(store.accounts, [original])
-        XCTAssertTrue(store.didDeleteLegacyAccount)
+        #expect(manager.accounts == [original])
+        #expect(store.accounts == [original])
+        #expect(store.didDeleteLegacyAccount)
     }
 
+    @Test
     func testFailedLegacyMigrationPreservesLegacyItem() {
         let original = account(token: "old-token")
         let store = AuthTestCredentialStore(legacyAccount: original)
@@ -87,14 +94,15 @@ final class AuthManagerTests: XCTestCase {
         let manager = AuthManager(
             apiService: AuthTestAPIService(), credentialStore: store, defaults: isolatedDefaults())
 
-        XCTAssertFalse(store.didDeleteLegacyAccount)
-        XCTAssertEqual(store.legacyAccount, original)
-        XCTAssertTrue(store.accounts.isEmpty)
-        XCTAssertTrue(manager.accounts.isEmpty)
-        XCTAssertNil(manager.credentials)
-        XCTAssertNotNil(manager.errorMessage)
+        #expect(!(store.didDeleteLegacyAccount))
+        #expect(store.legacyAccount == original)
+        #expect(store.accounts.isEmpty)
+        #expect(manager.accounts.isEmpty)
+        #expect(manager.credentials == nil)
+        #expect(manager.errorMessage != nil)
     }
 
+    @Test
     func testPendingLegacyCleanupBlocksRemovalUntilCleanupSucceeds() {
         let original = account(token: "old-token")
         let store = AuthTestCredentialStore(legacyAccount: original)
@@ -105,21 +113,22 @@ final class AuthManagerTests: XCTestCase {
 
         manager.removeAccounts(at: IndexSet(integer: 0))
 
-        XCTAssertEqual(manager.accounts, [original])
-        XCTAssertEqual(store.accounts, [original])
-        XCTAssertEqual(store.legacyAccount, original)
-        XCTAssertEqual(manager.session.snapshot, originalSession)
-        XCTAssertNotNil(manager.errorMessage)
+        #expect(manager.accounts == [original])
+        #expect(store.accounts == [original])
+        #expect(store.legacyAccount == original)
+        #expect(manager.session.snapshot == originalSession)
+        #expect(manager.errorMessage != nil)
 
         store.shouldFailDeletingLegacy = false
         manager.removeAccounts(at: IndexSet(integer: 0))
 
-        XCTAssertTrue(manager.accounts.isEmpty)
-        XCTAssertTrue(store.accounts.isEmpty)
-        XCTAssertNil(store.legacyAccount)
-        XCTAssertNil(manager.credentials)
+        #expect(manager.accounts.isEmpty)
+        #expect(store.accounts.isEmpty)
+        #expect(store.legacyAccount == nil)
+        #expect(manager.credentials == nil)
     }
 
+    @Test
     func testRestartRetainsCleanupRequirementBeforeRemovingMigratedAccount() {
         let original = account(token: "old-token")
         let store = AuthTestCredentialStore(accounts: [original], legacyAccount: original)
@@ -129,13 +138,14 @@ final class AuthManagerTests: XCTestCase {
 
         manager.removeAccounts(at: IndexSet(integer: 0))
 
-        XCTAssertEqual(manager.accounts, [original])
-        XCTAssertEqual(store.accounts, [original])
-        XCTAssertEqual(store.legacyAccount, original)
-        XCTAssertEqual(store.saveAttempts, 0)
-        XCTAssertNotNil(manager.errorMessage)
+        #expect(manager.accounts == [original])
+        #expect(store.accounts == [original])
+        #expect(store.legacyAccount == original)
+        #expect(store.saveAttempts == 0)
+        #expect(manager.errorMessage != nil)
     }
 
+    @Test
     func testRefreshCannotRestoreRemovedAccount() async {
         let original = account(token: "old-token")
         let store = AuthTestCredentialStore(accounts: [original])
@@ -148,11 +158,12 @@ final class AuthManagerTests: XCTestCase {
         await api.respond(to: 0, json: oldProfileResponse)
         await refresh.value
 
-        XCTAssertTrue(manager.accounts.isEmpty)
-        XCTAssertTrue(store.accounts.isEmpty)
-        XCTAssertNil(manager.credentials)
+        #expect(manager.accounts.isEmpty)
+        #expect(store.accounts.isEmpty)
+        #expect(manager.credentials == nil)
     }
 
+    @Test
     func testRefreshCannotReplaceNewLoginTokenOrProfile() async {
         let original = account(token: "old-token")
         let store = AuthTestCredentialStore(accounts: [original])
@@ -174,14 +185,15 @@ final class AuthManagerTests: XCTestCase {
         await api.respond(to: 0, json: oldProfileResponse)
         await oldRefresh.value
 
-        XCTAssertTrue(didLogin)
-        XCTAssertEqual(manager.credentials?.token, "new-token")
-        XCTAssertEqual(manager.currentAccount?.username, "new-profile")
-        XCTAssertEqual(manager.session.snapshot.id, newSessionID)
-        XCTAssertEqual(store.accounts.first?.credentials.token, "new-token")
-        XCTAssertEqual(store.accounts.first?.username, "new-profile")
+        #expect(didLogin)
+        #expect(manager.credentials?.token == "new-token")
+        #expect(manager.currentAccount?.username == "new-profile")
+        #expect(manager.session.snapshot.id == newSessionID)
+        #expect(store.accounts.first?.credentials.token == "new-token")
+        #expect(store.accounts.first?.username == "new-profile")
     }
 
+    @Test
     func testRefreshCannotPublishAfterSwitchingAwayAndBackToSameToken() async {
         let original = account(token: "old-token")
         let other = UserAccount(
@@ -197,22 +209,23 @@ final class AuthManagerTests: XCTestCase {
         await api.respond(to: 0, json: oldProfileResponse)
         await refresh.value
 
-        XCTAssertEqual(manager.currentAccount, original)
-        XCTAssertEqual(store.accounts, [original, other])
-        XCTAssertEqual(store.saveAttempts, 0)
+        #expect(manager.currentAccount == original)
+        #expect(store.accounts == [original, other])
+        #expect(store.saveAttempts == 0)
     }
 
+    @Test
     func testBootstrapHintUpdatePreservesSessionIdentityAndRejectsDifferentToken() {
         let original = account(token: "old-token")
         let session = AuthSession(credentials: original.credentials, bootstrapHint: "initial-hint")
         let originalID = session.snapshot.id
 
         session.updateCredentials(original.credentials, bootstrapHint: "updated-hint")
-        XCTAssertEqual(session.snapshot.id, originalID)
-        XCTAssertEqual(session.snapshot.bootstrapHint, "updated-hint")
+        #expect(session.snapshot.id == originalID)
+        #expect(session.snapshot.bootstrapHint == "updated-hint")
         session.updateCredentials(account(token: "different-token").credentials, bootstrapHint: "wrong-hint")
-        XCTAssertEqual(session.credentials?.token, "old-token")
-        XCTAssertEqual(session.snapshot.bootstrapHint, "updated-hint")
+        #expect(session.credentials?.token == "old-token")
+        #expect(session.snapshot.bootstrapHint == "updated-hint")
     }
 
     private func account(token: String) -> UserAccount {

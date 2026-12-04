@@ -1,9 +1,11 @@
-import XCTest
+import Testing
 
 @testable import KIRAKIRA
 
+@Suite
 @MainActor
-final class BrowsingHistoryManagerTests: XCTestCase {
+struct BrowsingHistoryManagerTests {
+    @Test
     func testLateResponseDoesNotPublishPreviousAccountsHistory() async {
         let api = ControlledHistoryAPI()
         let session = AuthSession(credentials: account("A"))
@@ -12,20 +14,21 @@ final class BrowsingHistoryManagerTests: XCTestCase {
         _ = await api.waitForRequest(at: 0)
 
         session.activate(account("B"))
-        XCTAssertEqual(manager.state, .idle)
-        XCTAssertTrue(manager.items.isEmpty)
+        #expect(manager.state == .idle)
+        #expect(manager.items.isEmpty)
 
         let secondLoad = Task { await manager.fetch() }
         let secondRequest = await api.waitForRequest(at: 1)
-        XCTAssertEqual(secondRequest.credentials?.uuid, "B")
+        #expect(secondRequest.credentials?.uuid == "B")
         await api.completeHistory(at: 1, videoID: 2, anchor: 20)
         await secondLoad.value
 
         await api.completeHistory(at: 0, videoID: 1, anchor: 10)
         await firstLoad.value
-        XCTAssertEqual(manager.items.map(\.videoId), [2])
+        #expect(manager.items.map(\.videoId) == [2])
     }
 
+    @Test
     func testOldSessionRecordDoesNotIssueRequestAfterReturningToSameAccount() async {
         let api = ControlledHistoryAPI()
         let session = AuthSession(credentials: account("A"))
@@ -34,13 +37,14 @@ final class BrowsingHistoryManagerTests: XCTestCase {
 
         session.activate(account("B"))
         session.activate(account("A"))
-        XCTAssertNotEqual(session.snapshot.id, oldSession.id)
+        #expect(session.snapshot.id != oldSession.id)
         await manager.record(videoID: 1, position: 30, session: oldSession)
 
         let count = await api.requestCount
-        XCTAssertEqual(count, 0)
+        #expect(count == 0)
     }
 
+    @Test
     func testInflightRecordDoesNotUpdateNewAccountsCache() async {
         let api = ControlledHistoryAPI()
         let session = AuthSession(credentials: account("A"))
@@ -48,8 +52,8 @@ final class BrowsingHistoryManagerTests: XCTestCase {
         let origin = session.snapshot
         let recording = Task { await manager.record(videoID: 1, position: 90, session: origin) }
         let recordRequest = await api.waitForRequest(at: 0)
-        XCTAssertTrue(recordRequest.isRecord)
-        XCTAssertEqual(recordRequest.credentials?.uuid, "A")
+        #expect(recordRequest.isRecord)
+        #expect(recordRequest.credentials?.uuid == "A")
 
         session.activate(account("B"))
         let load = Task { await manager.fetch() }
@@ -59,9 +63,10 @@ final class BrowsingHistoryManagerTests: XCTestCase {
 
         await api.completeRecord(at: 0)
         await recording.value
-        XCTAssertEqual(manager.items.first?.anchor, "15")
+        #expect(manager.items.first?.anchor == "15")
     }
 
+    @Test
     func testLateFailureDoesNotClearNewSessionsHistory() async {
         let api = ControlledHistoryAPI()
         let session = AuthSession(credentials: account("A"))
@@ -77,10 +82,11 @@ final class BrowsingHistoryManagerTests: XCTestCase {
 
         await api.fail(at: 0)
         await firstLoad.value
-        XCTAssertEqual(manager.items.map(\.videoId), [2])
-        XCTAssertNil(manager.state.errorMessage)
+        #expect(manager.items.map(\.videoId) == [2])
+        #expect(manager.state.errorMessage == nil)
     }
 
+    @Test
     func testLateResponseDoesNotPublishAfterReturningToSameAccount() async {
         let api = ControlledHistoryAPI()
         let session = AuthSession(credentials: account("A"))
@@ -91,14 +97,15 @@ final class BrowsingHistoryManagerTests: XCTestCase {
 
         session.activate(account("B"))
         session.activate(account("A"))
-        XCTAssertNotEqual(session.snapshot.id, originID)
+        #expect(session.snapshot.id != originID)
         await api.completeHistory(at: 0, videoID: 1, anchor: 10)
         await load.value
 
-        XCTAssertEqual(manager.state, .idle)
-        XCTAssertTrue(manager.items.isEmpty)
+        #expect(manager.state == .idle)
+        #expect(manager.items.isEmpty)
     }
 
+    @Test
     func testCancellingCoalescedReaderDoesNotCancelOwnedRequest() async {
         let api = ControlledHistoryAPI()
         let session = AuthSession(credentials: account("A"))
@@ -120,8 +127,8 @@ final class BrowsingHistoryManagerTests: XCTestCase {
         continuation.finish()
 
         let count = await api.requestCount
-        XCTAssertEqual(count, 1)
-        XCTAssertEqual(manager.items.map(\.videoId), [1])
+        #expect(count == 1)
+        #expect(manager.items.map(\.videoId) == [1])
     }
 
     private func account(_ id: String) -> Credentials {

@@ -41,7 +41,7 @@ do {
 
 ## Testing Guidelines
 
-There is currently no checked-in test target. New logic should add an XCTest target named `KIRAKIRATests`, mirroring source folders, with files such as `APIServiceTests.swift` and methods such as `testRequestRejectsHTTPError()`. Favor deterministic unit tests with mocked API boundaries; add UI tests only for critical flows. Run tests from Xcode with Command-U or with `xcodebuild test` against an installed simulator. No coverage threshold is enforced, but changed state transitions and error paths should be covered.
+Use Swift Testing for the `KIRAKIRATests` target. Organize test files to mirror source folders, and mark test functions with `@Test` and assertions with `#expect` or `#require`. Favor deterministic unit tests with mocked API boundaries; add UI tests only for critical flows. Run tests from Xcode with Command-U or with `xcodebuild test` against an installed simulator. No coverage threshold is enforced, but changed state transitions and error paths should be covered.
 
 ## Commit & Pull Request Guidelines
 

@@ -1,21 +1,27 @@
-import XCTest
+import Foundation
+import Testing
 
 @testable import KIRAKIRA
 
+@Suite
 @MainActor
-final class RelationshipStoreTests: XCTestCase {
+struct RelationshipStoreTests {
+    @Test
     func testFollowRejectsOverlappingRelationshipMutations() async {
         await assertOverlappingActionsAreIgnored { await $0.toggleFollow(uid: 99) }
     }
 
+    @Test
     func testBlockRejectsOverlappingRelationshipMutations() async {
         await assertOverlappingActionsAreIgnored { await $0.toggleBlock(uid: 99) }
     }
 
+    @Test
     func testHideRejectsOverlappingRelationshipMutations() async {
         await assertOverlappingActionsAreIgnored { await $0.toggleHidden(uid: 99) }
     }
 
+    @Test
     func testSuccessfulFollowPublishesTheCapturedDesiredState() async {
         let api = ControlledRelationshipAPI()
         let session = AuthSession(credentials: account("A"))
@@ -26,11 +32,12 @@ final class RelationshipStoreTests: XCTestCase {
         await api.complete(at: 0)
         await action.value
 
-        XCTAssertTrue(relationship.isFollowing)
-        XCTAssertFalse(relationship.isLoading)
-        XCTAssertTrue(store.relationship(for: 99) === relationship)
+        #expect(relationship.isFollowing)
+        #expect(!(relationship.isLoading))
+        #expect(store.relationship(for: 99) === relationship)
     }
 
+    @Test
     func testLateCompletionCannotUpdateNewSessionsRelationship() async {
         let api = ControlledRelationshipAPI()
         let session = AuthSession(credentials: account("A"))
@@ -38,19 +45,20 @@ final class RelationshipStoreTests: XCTestCase {
         let oldRelationship = store.relationship(for: 99)
         let action = Task { await store.toggleFollow(uid: 99) }
         let credentials = await api.waitForRequest(at: 0)
-        XCTAssertEqual(credentials?.uuid, "A")
+        #expect(credentials?.uuid == "A")
 
         session.activate(account("B"))
         let newRelationship = store.relationship(for: 99)
-        XCTAssertFalse(oldRelationship === newRelationship)
+        #expect(!(oldRelationship === newRelationship))
         await api.complete(at: 0)
         await action.value
 
-        XCTAssertFalse(newRelationship.isFollowing)
-        XCTAssertFalse(newRelationship.isLoading)
-        XCTAssertNil(newRelationship.errorMessage)
+        #expect(!(newRelationship.isFollowing))
+        #expect(!(newRelationship.isLoading))
+        #expect(newRelationship.errorMessage == nil)
     }
 
+    @Test
     func testLateFailureCannotPublishAnErrorAfterReturningToSameAccount() async {
         let api = ControlledRelationshipAPI()
         let session = AuthSession(credentials: account("A"))
@@ -63,10 +71,11 @@ final class RelationshipStoreTests: XCTestCase {
         await api.fail(at: 0)
         await action.value
 
-        XCTAssertFalse(newRelationship.isFollowing)
-        XCTAssertNil(newRelationship.errorMessage)
+        #expect(!(newRelationship.isFollowing))
+        #expect(newRelationship.errorMessage == nil)
     }
 
+    @Test
     func testProfileSeedStartedBeforeMutationCannotUndoFollowing() async throws {
         let api = ControlledRelationshipAPI()
         let session = AuthSession(credentials: account("A"))
@@ -82,9 +91,10 @@ final class RelationshipStoreTests: XCTestCase {
             uid: 99, response: try profile(isFollowing: false), stats: stats,
             session: session.snapshot, expectedRevision: revision
         )
-        XCTAssertTrue(relationship.isFollowing)
+        #expect(relationship.isFollowing)
     }
 
+    @Test
     func testProfileSeedStartedDuringMutationCannotUndoFollowing() async throws {
         let api = ControlledRelationshipAPI()
         let session = AuthSession(credentials: account("A"))
@@ -100,9 +110,10 @@ final class RelationshipStoreTests: XCTestCase {
             uid: 99, response: try profile(isFollowing: false), stats: stats,
             session: session.snapshot, expectedRevision: revisionDuringMutation
         )
-        XCTAssertTrue(relationship.isFollowing)
+        #expect(relationship.isFollowing)
     }
 
+    @Test
     func testPreviousSessionProfileSeedIsIgnored() throws {
         let api = ControlledRelationshipAPI()
         let session = AuthSession(credentials: account("A"))
@@ -114,7 +125,7 @@ final class RelationshipStoreTests: XCTestCase {
             uid: 99, response: try profile(isFollowing: true), stats: stats,
             session: origin, expectedRevision: revision
         )
-        XCTAssertFalse(store.relationship(for: 99).isFollowing)
+        #expect(!(store.relationship(for: 99).isFollowing))
     }
 
     private func assertOverlappingActionsAreIgnored(
@@ -125,17 +136,17 @@ final class RelationshipStoreTests: XCTestCase {
         let store = RelationshipStore(apiService: api, session: session)
         let action = Task { await start(store) }
         _ = await api.waitForRequest(at: 0)
-        XCTAssertTrue(store.relationship(for: 99).isLoading)
+        #expect(store.relationship(for: 99).isLoading)
 
         await store.toggleFollow(uid: 99)
         await store.toggleBlock(uid: 99)
         await store.toggleHidden(uid: 99)
         let count = await api.requestCount
-        XCTAssertEqual(count, 1)
+        #expect(count == 1)
 
         await api.complete(at: 0)
         await action.value
-        XCTAssertFalse(store.relationship(for: 99).isLoading)
+        #expect(!(store.relationship(for: 99).isLoading))
     }
 
     private var stats: FollowStatsResponseDTO {

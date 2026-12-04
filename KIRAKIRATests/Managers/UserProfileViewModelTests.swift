@@ -1,9 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 
 @testable import KIRAKIRA
 
+@Suite
 @MainActor
-final class UserProfileViewModelTests: XCTestCase {
+struct UserProfileViewModelTests {
+    @Test
     func testOlderBlockedProfileCannotOverwriteNewerUnblockReload() async throws {
         let api = ControlledProfileAPI()
         let session = AuthSession(credentials: account)
@@ -24,7 +27,7 @@ final class UserProfileViewModelTests: XCTestCase {
         }
         await api.waitForBatch(0)
         await relationships.toggleBlock(uid: 99)
-        XCTAssertFalse(relationships.relationship(for: 99).isBlocked)
+        #expect(!(relationships.relationship(for: 99).isBlocked))
 
         let newLoad = Task {
             await model.load(uid: 99, apiService: api, session: session, relationships: relationships)
@@ -32,15 +35,16 @@ final class UserProfileViewModelTests: XCTestCase {
         await api.waitForBatch(1)
         await api.completeBatch(1, isBlocked: false)
         await newLoad.value
-        XCTAssertNotNil(model.profile)
+        #expect(model.profile != nil)
 
         await api.completeBatch(0, isBlocked: true)
         await oldLoad.value
-        XCTAssertNotNil(model.profile)
-        XCTAssertFalse(model.isBlocked)
-        XCTAssertNil(model.profileState.errorMessage)
+        #expect(model.profile != nil)
+        #expect(!(model.isBlocked))
+        #expect(model.profileState.errorMessage == nil)
     }
 
+    @Test
     func testCancellingOldCallerDoesNotCancelNewLoad() async {
         let api = ControlledProfileAPI()
         let session = AuthSession(credentials: account)
@@ -60,9 +64,9 @@ final class UserProfileViewModelTests: XCTestCase {
         await api.completeBatch(0, isBlocked: true)
         await oldLoad.value
 
-        XCTAssertNotNil(model.profile)
-        XCTAssertFalse(model.isBlocked)
-        XCTAssertFalse(model.profileState.isLoading)
+        #expect(model.profile != nil)
+        #expect(!(model.isBlocked))
+        #expect(!(model.profileState.isLoading))
     }
 
     private var account: Credentials {
