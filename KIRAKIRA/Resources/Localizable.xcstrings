@@ -497,6 +497,9 @@
         }
       }
     },
+    "Close" : {
+
+    },
     "CLOSE" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -600,6 +603,9 @@
         }
       }
     },
+    "Elapsed time" : {
+
+    },
     "EMAIL" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -635,6 +641,9 @@
       }
     },
     "Emoji" : {
+
+    },
+    "Enter fullscreen" : {
 
     },
     "ENTER_PASSWORD_DESCRIPTION" : {
@@ -825,6 +834,9 @@
         }
       }
     },
+    "Exit fullscreen" : {
+
+    },
     "GUEST" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -841,6 +853,9 @@
           }
         }
       }
+    },
+    "Hide controls" : {
+
     },
     "HISTORY_EMPTY" : {
       "extractionState" : "manual",
@@ -1441,6 +1456,15 @@
         }
       }
     },
+    "Pause" : {
+
+    },
+    "Play" : {
+
+    },
+    "Playback position" : {
+
+    },
     "REENTER_PASSWORD" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1542,6 +1566,9 @@
           }
         }
       }
+    },
+    "Remaining time" : {
+
     },
     "REPLY" : {
       "extractionState" : "manual",
@@ -2054,6 +2081,15 @@
           }
         }
       }
+    },
+    "Show controls" : {
+
+    },
+    "Skip backward 10 seconds" : {
+
+    },
+    "Skip forward 10 seconds" : {
+
     },
     "SWITCH_ACCOUNT" : {
       "comment" : "The action of switching the account.",

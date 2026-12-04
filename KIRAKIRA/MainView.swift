@@ -118,7 +118,7 @@ struct MainView: View {
             isPresented: $globalStateManager.isPlayerExpanded,
             content: {
                 if globalStateManager.selectedVideo != nil {
-                    VideoPlayerView(
+                    VideoDetailView(
                         videoId: globalStateManager.selectedVideo!,
                         animationNamespace: animationNamespace
                     )

@@ -1,16 +1,17 @@
-import AVKit
+import AVFoundation
 import SwiftUI
 
-struct VideoPlayerView: View {
+struct VideoDetailView: View {
     let videoId: Int
     let animationNamespace: Namespace.ID
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.toolbarVerticalEdge) private var verticalEdge
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(AppServices.self) private var services
     @State private var isShowingLogin = false
     @State private var isShowingEditTag = false
+    @State private var isShowingDetailsSheet = false
     @State private var viewModel = VideoViewModel()
     @State private var commentViewModel = CommentViewModel()
     @State private var danmakuViewModel = DanmakuViewModel()
@@ -24,6 +25,7 @@ struct VideoPlayerView: View {
     @State private var liked = false
     @State private var disliked = false
     @State private var collected = false
+    @State private var isCompactLandscape = false
     @State private var player: AVPlayer?
     private var uploaderRelationship: UserRelationship? {
         guard let uid = viewModel.state.value?.video.uploaderInfo?.uid else { return nil }
@@ -88,7 +90,7 @@ struct VideoPlayerView: View {
                 playbackHistoryController = VideoPlaybackHistoryController(
                     historyManager: services.history, session: services.auth.session
                 )
-                // Keep initial requests outside the size-class-dependent layout branches.
+                // Keep initial requests independent of the adaptive layout.
                 async let comments: Void = commentViewModel.fetch(
                     of: videoId, apiService: services.apiService, session: services.auth.session)
                 async let danmaku: Void = danmakuViewModel.fetch(
@@ -107,8 +109,25 @@ struct VideoPlayerView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close, action: { dismiss() })
+                if verticalEdge != nil || player == nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .close, action: { dismiss() })
+                    }
+                }
+                if verticalEdge != nil && verticalSizeClass == .compact && viewModel.state.value != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(.videoTabInfo, systemImage: "sidebar.trailing") {
+                            isShowingDetailsSheet = true
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $isShowingDetailsSheet) {
+                if let video = viewModel.state.value?.video {
+                    NavigationStack {
+                        secondaryContent(video: video, showsInfoTab: true)
+                    }
+                    .presentationDetents([.medium, .large])
                 }
             }
             .toolbarBackground(.black, for: .navigationBar)
@@ -132,39 +151,30 @@ struct VideoPlayerView: View {
                 Text(uploaderRelationship?.errorMessage ?? String(localized: .errorRequestFailed))
             }
         }
+        .modifier(VideoPlaybackGeometryObserver { isCompactLandscape = $0 })
     }
 
     @ViewBuilder
     func content(video: VideoItem) -> some View {
-        if horizontalSizeClass == .regular {
-            HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    videoPlayer(video: video)
-                    CommentsView(videoId: videoId, commentViewModel: commentViewModel) {
-                        infoContent(video: video)
-                        Text(.videoTabComment)
-                            .font(.headline)
-                            .padding(.horizontal)
-                            .padding(.vertical, 12)
-                    }
-                }
-                .containerRelativeFrame(
-                    .horizontal,
-                    count: 3,
-                    span: 2,
-                    spacing: 0
-                )
+        GeometryReader { geometry in
+            let idealHorizontalRatio: CGFloat = geometry.size.width >= 1000 ? 2 / 3 : 3 / 5
+            let verticalPlayerHeight = min(geometry.size.width * 9 / 16, geometry.size.height * 0.42)
 
-                danmaku
-                    .containerRelativeFrame(
-                        .horizontal,
-                        count: 3,
-                        span: 1,
-                        spacing: 0
-                    )
+            ArrangementView {
+                VideoDetailPrimaryPane {
+                    videoPlayer(video: video)
+                } info: {
+                    info(video: video)
+                }
+                .layoutPriority(1)
+                .splitArrangementLayoutRatio(minHorizontal: 0.5, idealHorizontal: idealHorizontalRatio)
+                .splitArrangementLayoutSize(minWidth: 320, idealHeight: verticalPlayerHeight)
+            } secondary: {
+                VideoDetailSecondaryPane { showsInfoTab in
+                    secondaryContent(video: video, showsInfoTab: showsInfoTab)
+                }
             }
-        } else {
-            compactContent(video: video)
+            .arrangementViewStyle(.split)
         }
     }
 
@@ -172,8 +182,9 @@ struct VideoPlayerView: View {
     private func videoPlayer(video: VideoItem) -> some View {
         let sessionID = services.auth.session.snapshot.id
         Group {
-            if player != nil {
-                VideoPlayer(player: player)
+            if let player {
+                VideoPlaybackView(player: player, isCompactLandscape: isCompactLandscape, onClose: { dismiss() })
+                    .id(ObjectIdentifier(player))
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .layoutPriority(1)
             } else {
@@ -197,60 +208,69 @@ struct VideoPlayerView: View {
     }
 
     @ViewBuilder
-    private func compactContent(video: VideoItem) -> some View {
-        VStack(spacing: 0) {
-            videoPlayer(video: video)
-
-            VStack {
-                switch showingView {
-                case .info:
-                    info(video: video)
-                case .comments:
-                    comments
-                case .danmakus:
-                    danmaku
-                }
+    private func secondaryContent(video: VideoItem, showsInfoTab: Bool) -> some View {
+        let activeTab: VideoPlayerTab =
+            if !showsInfoTab && showingView == .info {
+                .comments
+            } else {
+                showingView
             }
-            .safeAreaBar(edge: .top) {
-                VStack {
-                    Picker(.videoTabPicker, selection: $showingView) {
-                        Text(.videoTabInfo).tag(VideoPlayerTab.info)
-                        Text(.videoTabComment).tag(VideoPlayerTab.comments)
-                        Text(.videoTabDanmaku).tag(VideoPlayerTab.danmakus)
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.top)
-                    .padding(.horizontal)
+        let tabSelection = Binding<VideoPlayerTab>(
+            get: { activeTab },
+            set: { showingView = $0 }
+        )
 
-                    if showingView == .comments {
-                        HStack {
-                            Spacer()
-
-                            Button {
-
-                            } label: {
-                                Text(verbatim: "1 / 6")
-                            }
-
-                            Button {
-
-                            } label: {
-                                Label {
-                                    Text(.videoSortByTime)
-                                } icon: {
-                                    Image(systemName: "arrow.down")
-                                }
-
-                            }
-                        }
-                        .font(.caption)
-                        .padding(.horizontal)
-                        .buttonStyle(.glass)
-                    }
-                }
+        VStack {
+            switch activeTab {
+            case .info:
+                info(video: video)
+            case .comments:
+                comments
+            case .danmakus:
+                danmaku
             }
-            .scrollEdgeEffectStyle(.soft, for: .top)
         }
+        .safeAreaBar(edge: .top) {
+            VStack {
+                Picker(.videoTabPicker, selection: tabSelection) {
+                    if showsInfoTab {
+                        Text(.videoTabInfo).tag(VideoPlayerTab.info)
+                    }
+                    Text(.videoTabComment).tag(VideoPlayerTab.comments)
+                    Text(.videoTabDanmaku).tag(VideoPlayerTab.danmakus)
+                }
+                .pickerStyle(.segmented)
+                .padding(.top, verticalEdge != nil ? 8 : nil)
+                .padding(.horizontal)
+
+                if activeTab == .comments {
+                    HStack {
+                        Spacer()
+
+                        Button {
+
+                        } label: {
+                            Text(verbatim: "1 / 6")
+                        }
+
+                        Button {
+
+                        } label: {
+                            Label {
+                                Text(.videoSortByTime)
+                            } icon: {
+                                Image(systemName: "arrow.down")
+                            }
+
+                        }
+                    }
+                    .font(.caption)
+                    .padding(.horizontal)
+                    .buttonStyle(.glass)
+                }
+            }
+        }
+        .scrollEdgeEffectStyle(.soft, for: .top)
     }
 
     @ViewBuilder
@@ -448,6 +468,7 @@ struct VideoPlayerView: View {
 
     var danmaku: some View {
         DanmakuView(videoId: videoId, danmakuViewModel: danmakuViewModel)
+            .padding(.horizontal)
     }
 }
 
@@ -457,7 +478,37 @@ private enum VideoPlayerTab: Hashable, CaseIterable {
     case danmakus
 }
 
+private struct VideoDetailPrimaryPane<Player: View, Info: View>: View {
+    @Environment(\.splitArrangementAxis) private var splitAxis
+    @ViewBuilder let player: () -> Player
+    @ViewBuilder let info: () -> Info
+
+    var body: some View {
+        VStack(spacing: 0) {
+            player()
+                .frame(
+                    maxWidth: .infinity,
+                    maxHeight: splitAxis == .horizontal ? nil : .infinity,
+                    alignment: .center
+                )
+            if splitAxis == .horizontal {
+                info()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+private struct VideoDetailSecondaryPane<Content: View>: View {
+    @Environment(\.splitArrangementAxis) private var splitAxis
+    @ViewBuilder let content: (_ showsInfoTab: Bool) -> Content
+
+    var body: some View {
+        content(splitAxis != .horizontal)
+    }
+}
+
 #Preview(traits: .commonPreviewTrait) {
     @Previewable @Namespace var animationNamespace
-    VideoPlayerView(videoId: 1, animationNamespace: animationNamespace)
+    VideoDetailView(videoId: 1, animationNamespace: animationNamespace)
 }
