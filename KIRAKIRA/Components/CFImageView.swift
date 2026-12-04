@@ -66,7 +66,7 @@ struct UserAvatarView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .clipShape(Circle())
+        .clipShape(.circle)
     }
 }
 
