@@ -3,7 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppServices.self) private var services
     @Environment(\.horizontalSizeClass) private var horizontalSize
-    @Environment(GlobalStateManager.self) private var globalStateManager
+    @Environment(\.isSplashFinished) private var isSplashFinished
     @State private var homeVideoViewModel = HomeVideoViewModel()
     let animationNamespace: Namespace.ID
 
@@ -13,11 +13,11 @@ struct HomeView: View {
                 videos: homeVideoViewModel.state.value ?? [],
                 animationNamespace: animationNamespace,
             )
-            .opacity(homeVideoViewModel.state.value != nil && globalStateManager.isSplashFinished ? 1 : 0)
+            .opacity(homeVideoViewModel.state.value != nil && isSplashFinished ? 1 : 0)
             .overlay {
                 switch homeVideoViewModel.state {
-                case .success where globalStateManager.isSplashFinished,
-                    .loading(previous: .some) where globalStateManager.isSplashFinished:
+                case .success where isSplashFinished,
+                    .loading(previous: .some) where isSplashFinished:
                     EmptyView()
                 case .idle, .loading, .success:
                     LoadingView()
@@ -28,7 +28,7 @@ struct HomeView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.25), value: homeVideoViewModel.state)
-            .animation(.easeInOut(duration: 0.25), value: globalStateManager.isSplashFinished)
+            .animation(.easeInOut(duration: 0.25), value: isSplashFinished)
             .navigationBarTitleDisplayMode(.large)
             .task(id: services.auth.session.snapshot.id) {
                 await homeVideoViewModel.fetch(apiService: services.apiService, session: services.auth.session)

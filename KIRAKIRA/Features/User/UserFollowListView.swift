@@ -113,5 +113,4 @@ extension FollowListKind {
     NavigationStack {
         UserFollowListView(uid: 1, kind: .followers, animationNamespace: animationNamespace)
     }
-    .environment(GlobalStateManager())
 }

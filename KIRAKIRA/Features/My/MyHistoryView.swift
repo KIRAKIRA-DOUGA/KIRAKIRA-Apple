@@ -1,7 +1,8 @@
 import SwiftUI
 
 struct MyHistoryView: View {
-    @Environment(GlobalStateManager.self) private var globalStateManager
+    @Environment(\.openVideo) private var openVideo
+    @Environment(\.presentLogin) private var presentLogin
     @Environment(AppServices.self) private var services
     private var authManager: AuthManager { services.auth }
     private var historyManager: BrowsingHistoryManager { services.history }
@@ -53,7 +54,7 @@ struct MyHistoryView: View {
             Text(.historyLoginPrompt)
         } actions: {
             Button(.logIn) {
-                globalStateManager.isShowingLogin = true
+                presentLogin()
             }
             .buttonStyle(.borderedProminent)
         }
@@ -118,9 +119,7 @@ struct MyHistoryView: View {
     }
 
     private func play(_ item: BrowsingHistoryItem) {
-        globalStateManager.selectedVideo = item.videoId
-        globalStateManager.activeTransitionSource = .none
-        globalStateManager.isPlayerExpanded = true
+        openVideo(videoId: item.videoId)
     }
 }
 

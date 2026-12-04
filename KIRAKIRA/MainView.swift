@@ -1,18 +1,37 @@
 import SwiftUI
 
 struct MainView: View {
-    @Environment(GlobalStateManager.self) private var globalStateManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppSetting(\.tabViewCustomization) private var tabViewCustomization
     @Environment(AppServices.self) private var services
     private var authManager: AuthManager { services.auth }
-    @State private var searchText: String = ""
     @Namespace private var animationNamespace
 
-    var body: some View {
-        @Bindable var globalStateManager = globalStateManager
+    @State private var mainTabSelection: MainTab = .home
+    @State private var presentedVideo: VideoPresentation?
+    @State private var isShowingSettings = false
+    @State private var isShowingLogin = false
 
-        TabView(selection: $globalStateManager.mainTabSelection) {
+    private var isRegularWidth: Bool {
+        horizontalSizeClass == .regular
+    }
+
+    private var tabSelectionBinding: Binding<MainTab> {
+        Binding(
+            get: {
+                resolvedTabSelection(
+                    for: mainTabSelection,
+                    isRegularWidth: isRegularWidth
+                )
+            },
+            set: { newValue in
+                mainTabSelection = newValue
+            }
+        )
+    }
+
+    var body: some View {
+        TabView(selection: tabSelectionBinding) {
             Tab(.maintabHome, systemImage: "house", value: MainTab.home) {
                 HomeView(animationNamespace: animationNamespace)
             }
@@ -24,14 +43,16 @@ struct MainView: View {
             TabSection(.category) {
                 ForEach(Category.allCases) { category in
                     Tab(category.name, systemImage: category.systemImage, value: MainTab.category(category)) {
-                        HomeView(animationNamespace: animationNamespace)
+                        NavigationStack {
+                            CategoryVideoListView(category: category, animationNamespace: animationNamespace)
+                        }
                     }
                     .customizationID(MainTab.category(category).customizationID)
                 }
             }
             .customizationID("moe.kirakira.tab.category")
             .defaultVisibility(.hidden, for: .tabBar)
-            .hidden(horizontalSizeClass == .compact)
+            .hidden(!isRegularWidth)
 
             TabSection(.maintabMy) {
                 Tab(.userPage, systemImage: "person", value: MainTab.myUserPage) {
@@ -73,40 +94,48 @@ struct MainView: View {
                 }
                 .customizationID(MainTab.myHistory.customizationID)
             }
-            .hidden(horizontalSizeClass == .compact)
+            .customizationID("moe.kirakira.tab.my")
+            .hidden(!isRegularWidth)
 
             Tab(.maintabMy, systemImage: "person.crop.circle", value: MainTab.me) {
                 MyView(animationNamespace: animationNamespace)
             }
-            .customizationID(MainTab.me.customizationID)
-            .hidden(horizontalSizeClass != .compact)
+            .hidden(isRegularWidth)
 
             Tab(value: MainTab.search, role: .search) {
-                SearchView()
-                    .searchable(text: $searchText)
+                SearchView(animationNamespace: animationNamespace)
             }
         }
         .tabViewSidebarBottomBar {
             Button {
                 if authManager.isAuthenticated {
-                    globalStateManager.showSettings()
+                    isShowingSettings = true
                 } else {
-                    globalStateManager.isShowingLogin = true
+                    isShowingLogin = true
                 }
             } label: {
-                Label {
-                    if let account = authManager.currentAccount {
-                        Text(verbatim: account.displayName).fontWeight(.medium)
-                    } else {
-                        Text(.logIn).fontWeight(.medium)
-                    }
-                    Spacer()
-                } icon: {
+                HStack(spacing: 12) {
                     UserAvatarView(imageId: authManager.currentAccount?.avatar)
                         .frame(width: 30, height: 30)
+
+                    if let account = authManager.currentAccount {
+                        Text(verbatim: account.displayName)
+                            .fontWeight(.medium)
+                            .lineLimit(1)
+                    } else {
+                        Text(.logIn)
+                            .fontWeight(.medium)
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    if authManager.isAuthenticated {
+                        Image(systemName: "gear")
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
-            .padding(.horizontal)
             .padding()
             .buttonStyle(.plain)
             .buttonSizing(.flexible)
@@ -114,36 +143,72 @@ struct MainView: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         .tabViewStyle(.sidebarAdaptable)
         .tabViewCustomization($tabViewCustomization)
-        .fullScreenCover(
-            isPresented: $globalStateManager.isPlayerExpanded,
-            content: {
-                if globalStateManager.selectedVideo != nil {
-                    VideoDetailView(
-                        videoId: globalStateManager.selectedVideo!,
-                        animationNamespace: animationNamespace
-                    )
-                    .navigationTransition(
-                        .zoom(sourceID: globalStateManager.activeTransitionSource, in: animationNamespace)
-                    )
-                    .interactiveDismissDisabled()
-                } else {
-                    Image(systemName: "play.slash.fill")
-                        .foregroundStyle(.tertiary)
-                        .font(.largeTitle)
-                }
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .defaultTabBarPlacement(.sidebar)
+        .onChange(of: horizontalSizeClass, initial: true) { _, newSizeClass in
+            reconcileTabSelection(for: newSizeClass)
+        }
+        .environment(
+            \.openVideo,
+            OpenVideoAction(id: animationNamespace) { presentation in
+                presentedVideo = presentation
             }
         )
-        .sheet(
-            isPresented: $globalStateManager.isShowingSettings,
-            onDismiss: { globalStateManager.resetSettingsNavigation() }
-        ) {
+        .environment(
+            \.presentLogin,
+            PresentLoginAction(id: animationNamespace) {
+                isShowingLogin = true
+            }
+        )
+        .environment(
+            \.selectTab,
+            SelectTabAction(id: animationNamespace) { tab in
+                mainTabSelection = tab
+            }
+        )
+        .fullScreenCover(item: $presentedVideo) { presentation in
+            VideoDetailView(
+                videoId: presentation.videoId,
+                animationNamespace: animationNamespace
+            )
+            .navigationTransition(
+                .zoom(sourceID: presentation.transitionSource, in: animationNamespace)
+            )
+            .interactiveDismissDisabled()
+        }
+        .sheet(isPresented: $isShowingSettings) {
             SettingsView()
         }
-        .sheet(isPresented: $globalStateManager.isShowingLogin) {
+        .sheet(isPresented: $isShowingLogin) {
             AuthView()
         }
         .task {
             await authManager.refreshAccountProfiles()
+        }
+    }
+
+    private func resolvedTabSelection(for selection: MainTab, isRegularWidth: Bool) -> MainTab {
+        if isRegularWidth {
+            return selection == .me ? .myUserPage : selection
+        } else {
+            switch selection {
+            case .myUserPage, .myNotifications, .myMessages, .myCollections, .myHistory:
+                return .me
+            case .category:
+                return .home
+            case .home, .feed, .search, .me:
+                return selection
+            }
+        }
+    }
+
+    private func reconcileTabSelection(for sizeClass: UserInterfaceSizeClass?) {
+        let resolved = resolvedTabSelection(
+            for: mainTabSelection,
+            isRegularWidth: sizeClass == .regular
+        )
+        if mainTabSelection != resolved {
+            mainTabSelection = resolved
         }
     }
 }

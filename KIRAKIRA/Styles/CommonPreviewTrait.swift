@@ -2,7 +2,6 @@ import SwiftUI
 
 struct CommonPreviewTrait: PreviewModifier {
     struct Context {
-        let globalState: GlobalStateManager
         let defaults: UserDefaults
         let services: AppServices
     }
@@ -13,7 +12,6 @@ struct CommonPreviewTrait: PreviewModifier {
         defaults.removePersistentDomain(forName: suiteName)
 
         return Context(
-            globalState: GlobalStateManager(),
             defaults: defaults,
             services: AppServices(
                 apiService: PreviewAPIService(), credentialStore: PreviewCredentialStore(), defaults: defaults
@@ -23,7 +21,6 @@ struct CommonPreviewTrait: PreviewModifier {
 
     func body(content: Content, context: Context) -> some View {
         content
-            .environment(context.globalState)
             .environment(context.services)
             .defaultAppStorage(context.defaults)
     }

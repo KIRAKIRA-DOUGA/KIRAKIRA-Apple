@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct WizardForm<Content: View, Footer: View>: View {
-    @Environment(GlobalStateManager.self) private var globalStateManager
     let systemImage: String?
     let image: String?
     let iconStyle: AnyShapeStyle?

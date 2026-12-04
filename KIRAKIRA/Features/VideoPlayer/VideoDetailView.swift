@@ -133,6 +133,12 @@ struct VideoDetailView: View {
             .toolbarBackground(.black, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            .environment(
+                \.presentLogin,
+                PresentLoginAction(id: namespace) {
+                    isShowingLogin = true
+                }
+            )
             .sheet(isPresented: $isShowingLogin) {
                 AuthView()
             }

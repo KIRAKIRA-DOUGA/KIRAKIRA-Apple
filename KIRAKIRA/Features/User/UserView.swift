@@ -4,12 +4,13 @@ struct UserView: View {
     let uid: Int?
     let animationNamespace: Namespace.ID
 
-    @Environment(GlobalStateManager.self) private var globalStateManager
+    @Environment(\.presentLogin) private var presentLogin
     @Environment(AppServices.self) private var services
     @State private var viewModel = UserProfileViewModel()
     @State private var avatarTransitionSource = ZoomTransitionSource()
 
     @State private var showingView: UserViewTab = .videos
+    @State private var isShowingEditProfile = false
     @State private var isShowingBlockConfirmation = false
     @State private var isShowingHideConfirmation = false
     @State private var isBannerVisible = true
@@ -31,7 +32,7 @@ struct UserView: View {
                     Label(.userLoginRequiredTitle, systemImage: "person.crop.circle.badge.questionmark")
                 } description: {
                     Button(.logIn) {
-                        globalStateManager.isShowingLogin = true
+                        presentLogin()
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -41,9 +42,14 @@ struct UserView: View {
             guard let resolvedUID else { return }
             await load(uid: resolvedUID)
         }
-        .onChange(of: globalStateManager.isShowingSettings) { wasPresented, isPresented in
-            guard wasPresented, !isPresented, let resolvedUID else { return }
-            Task { await load(uid: resolvedUID) }
+        .sheet(
+            isPresented: $isShowingEditProfile,
+            onDismiss: {
+                guard let resolvedUID else { return }
+                Task { await load(uid: resolvedUID) }
+            }
+        ) {
+            SettingsView(initialDestination: .profile)
         }
         .confirmationDialog(
             String(localized: .userBlockConfirmTitle),
@@ -252,7 +258,7 @@ struct UserView: View {
         HStack {
             if viewModel.isSelf {
                 Button(.userEditProfile) {
-                    globalStateManager.showSettings(destination: .profile)
+                    isShowingEditProfile = true
                 }
             } else {
                 // Button(.message, systemImage: "message") {}
@@ -439,7 +445,7 @@ struct UserView: View {
         if services.auth.isAuthenticated {
             action()
         } else {
-            globalStateManager.isShowingLogin = true
+            presentLogin()
         }
     }
 }
@@ -454,6 +460,5 @@ private enum UserViewTab: Hashable {
     NavigationStack {
         UserView(uid: 1, animationNamespace: animationNamespace)
     }
-    .environment(GlobalStateManager())
     .environment(\.locale, .init(identifier: "zh-Hans"))
 }

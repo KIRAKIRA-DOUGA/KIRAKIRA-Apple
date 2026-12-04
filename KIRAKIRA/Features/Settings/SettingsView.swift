@@ -2,15 +2,21 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(GlobalStateManager.self) private var globalStateManager
     @Environment(AppServices.self) private var services
+    @State private var path: NavigationPath
     @State private var logoutError: String?
     private var authManager: AuthManager { services.auth }
 
-    var body: some View {
-        @Bindable var globalStateManager = globalStateManager
+    init(initialDestination: SettingsPath? = nil) {
+        var initialPath = NavigationPath()
+        if let initialDestination {
+            initialPath.append(initialDestination)
+        }
+        path = initialPath
+    }
 
-        NavigationStack(path: $globalStateManager.settingsPath) {
+    var body: some View {
+        NavigationStack(path: $path) {
             List {
                 if authManager.isAuthenticated {
                     Section {
@@ -108,15 +114,15 @@ struct SettingsView: View {
                     SettingsProfileView(account: authManager.currentAccount)
                         .id(authManager.session.snapshot.id)
                 case .security:
-                    SettingsSecurityView(path: $globalStateManager.settingsPath)
+                    SettingsSecurityView(path: $path)
                 case .changeEmailPasswordVerification:
-                    ChangeEmailPasswordVerification(path: $globalStateManager.settingsPath)
+                    ChangeEmailPasswordVerification(path: $path)
                 case .changeEmailNewAddress:
-                    ChangeEmailViewNewAddress(path: $globalStateManager.settingsPath)
+                    ChangeEmailViewNewAddress(path: $path)
                 case .changeEmailNewAddressVerification:
-                    ChangeEmailViewNewAddressVerification(path: $globalStateManager.settingsPath)
+                    ChangeEmailViewNewAddressVerification(path: $path)
                 case .changeEmailSuccess:
-                    ChangeEmailViewSuccess(path: $globalStateManager.settingsPath)
+                    ChangeEmailViewSuccess(path: $path)
                 }
             }
             .toolbar {

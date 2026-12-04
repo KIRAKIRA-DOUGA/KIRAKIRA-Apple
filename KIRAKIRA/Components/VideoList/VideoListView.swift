@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct VideoListView: View {
-    @Environment(GlobalStateManager.self) private var globalStateManager
+    @Environment(\.openVideo) private var openVideo
     @AppSetting(\.videoDisplayStyle) private var videoDisplayStyle
     let videos: [ThumbVideoItem]
     let animationNamespace: Namespace.ID
@@ -139,8 +139,6 @@ struct VideoListView: View {
     }
 
     private func play(_ video: ThumbVideoItem) {
-        globalStateManager.selectedVideo = video.videoId
-        globalStateManager.activeTransitionSource = .video(video.videoId)
-        globalStateManager.isPlayerExpanded = true
+        openVideo(videoId: video.videoId, transitionSource: .video(video.videoId))
     }
 }

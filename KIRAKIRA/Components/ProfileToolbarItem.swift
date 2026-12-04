@@ -1,24 +1,23 @@
 import SwiftUI
 
 struct ProfileToolbarItem: ToolbarContent {
-    @Environment(GlobalStateManager.self) private var globalStateManager
+    @Environment(\.selectTab) private var selectTab
     @Environment(AppServices.self) private var services
     private var authManager: AuthManager { services.auth }
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            Button(action: { globalStateManager.mainTabSelection = .me }) {
+            Button(action: { selectTab(.me) }) {
                 if authManager.isAuthenticated {
                     UserAvatarView(imageId: authManager.currentAccount?.avatar)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 32, height: 32)
                 } else {
                     Image(systemName: "person.crop.circle")
-                        .resizable()
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(.accent)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .buttonSizing(.fitted)
         }
         .sharedBackgroundVisibility(.hidden)
     }

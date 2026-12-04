@@ -1,9 +1,10 @@
 import SwiftUI
 
 struct MyView: View {
-    @Environment(GlobalStateManager.self) private var globalStateManager
+    @Environment(\.presentLogin) private var presentLogin
     @Environment(AppServices.self) private var services
     private var authManager: AuthManager { services.auth }
+    @State private var isShowingSettings = false
     let animationNamespace: Namespace.ID
 
     let avatarSize: CGFloat = 60
@@ -41,21 +42,19 @@ struct MyView: View {
                         }
                     }
 
-                    //                    Section {
-                    //                        NavigationLink {
-                    //                            MyNotificationsView()
-                    //                        } label: {
-                    //                            Label(.notifications, systemImage: "bell")
-                    //                                .badge(3)
-                    //                        }
-                    //
-                    //                        NavigationLink {
-                    //                            MyMessagesView()
-                    //                        } label: {
-                    //                            Label(.messages, systemImage: "message")
-                    //                                .badge(10)
-                    //                        }
-                    //                    }
+                    Section {
+                        NavigationLink {
+                            MyNotificationsView(animationNamespace: animationNamespace)
+                        } label: {
+                            Label(.notifications, systemImage: "bell")
+                        }
+
+                        NavigationLink {
+                            MyMessagesView()
+                        } label: {
+                            Label(.messages, systemImage: "message")
+                        }
+                    }
 
                     Section {
                         NavigationLink {
@@ -71,7 +70,7 @@ struct MyView: View {
                         }
                     }
                 } else {
-                    Button(action: { globalStateManager.isShowingLogin = true }) {  // TODO: 打开登录fullscreenCover
+                    Button(action: { presentLogin() }) {  // TODO: 打开登录fullscreenCover
                         HStack(spacing: userInfoSpacing) {
                             Image(systemName: "person.crop.circle")
                                 .resizable()
@@ -92,9 +91,12 @@ struct MyView: View {
             .toolbar {
                 ToolbarItem {
                     Button(.settings, systemImage: "gear") {
-                        globalStateManager.showSettings()
+                        isShowingSettings = true
                     }
                 }
+            }
+            .sheet(isPresented: $isShowingSettings) {
+                SettingsView()
             }
         }
     }

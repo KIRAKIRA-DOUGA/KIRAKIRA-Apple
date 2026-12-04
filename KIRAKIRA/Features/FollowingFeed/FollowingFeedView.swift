@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct FollowingFeedView: View {
-    @Environment(GlobalStateManager.self) private var globalStateManager
+    @Environment(\.presentLogin) private var presentLogin
     @Environment(\.horizontalSizeClass) private var horizontalSize
     @Environment(AppServices.self) private var services
     private var authManager: AuthManager { services.auth }
@@ -47,7 +47,7 @@ struct FollowingFeedView: View {
         } description: {
             Text(.loginPromptFollowingFeed)
             Button(.logIn) {
-                globalStateManager.isShowingLogin = true
+                presentLogin()
             }
             .padding(.top)
         }
