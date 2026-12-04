@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct VideoPlaybackControls: View {
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.toolbarVerticalEdge) private var verticalEdge
     @Environment(\.overlayArrangementZIndex) private var overlayZIndex
     @Bindable var model: VideoPlaybackModel
@@ -32,7 +33,7 @@ struct VideoPlaybackControls: View {
                 Button {
                     model.skip(by: -10)
                 } label: {
-                    Label("Skip backward 10 seconds", systemImage: "gobackward.10")
+                    Label(.videoPlaybackSkipBackward, systemImage: "gobackward.10")
                         .labelStyle(.iconOnly)
                         .font(.title3)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -43,10 +44,13 @@ struct VideoPlaybackControls: View {
                 Button {
                     model.isPlaying.toggle()
                 } label: {
-                    Label(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill")
-                        .labelStyle(.iconOnly)
-                        .font(.title)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Label(
+                        model.isPlaying ? .videoPlaybackPause : .videoPlaybackPlay,
+                        systemImage: model.isPlaying ? "pause.fill" : "play.fill"
+                    )
+                    .labelStyle(.iconOnly)
+                    .font(.title)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .frame(width: 56, height: 56)
                 .disabled(!model.canPlay)
@@ -54,7 +58,7 @@ struct VideoPlaybackControls: View {
                 Button {
                     model.skip(by: 10)
                 } label: {
-                    Label("Skip forward 10 seconds", systemImage: "goforward.10")
+                    Label(.videoPlaybackSkipForward, systemImage: "goforward.10")
                         .labelStyle(.iconOnly)
                         .font(.title3)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -67,7 +71,7 @@ struct VideoPlaybackControls: View {
                 HStack {
                     if isFullscreen || verticalEdge == nil {
                         Button(action: onClose) {
-                            Label("Close", systemImage: "xmark")
+                            Label(.close, systemImage: "xmark")
                                 .labelStyle(.iconOnly)
                                 .font(.body)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -77,7 +81,7 @@ struct VideoPlaybackControls: View {
                     Spacer()
                     Button(action: toggleFullscreen) {
                         Label(
-                            isFullscreen ? "Exit fullscreen" : "Enter fullscreen",
+                            isFullscreen ? .videoPlaybackExitFullscreen : .videoPlaybackEnterFullscreen,
                             systemImage: isFullscreen
                                 ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
                         )
@@ -109,7 +113,8 @@ struct VideoPlaybackControls: View {
                     .ignoresSafeArea(isFullscreen ? .all : [])
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Hide controls")
+            .accessibilityLabel(.videoPlaybackHideControls)
+            .accessibilityHidden(voiceOverEnabled)
         }
     }
 
@@ -129,7 +134,7 @@ struct VideoPlaybackControls: View {
                 Button {
                     model.skip(by: -10)
                 } label: {
-                    Label("Skip backward 10 seconds", systemImage: "gobackward.10")
+                    Label(.videoPlaybackSkipBackward, systemImage: "gobackward.10")
                         .labelStyle(.iconOnly)
                         .font(.title)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -140,10 +145,13 @@ struct VideoPlaybackControls: View {
                 Button {
                     model.isPlaying.toggle()
                 } label: {
-                    Label(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill")
-                        .labelStyle(.iconOnly)
-                        .font(.title)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Label(
+                        model.isPlaying ? .videoPlaybackPause : .videoPlaybackPlay,
+                        systemImage: model.isPlaying ? "pause.fill" : "play.fill"
+                    )
+                    .labelStyle(.iconOnly)
+                    .font(.title)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .disabled(!model.canPlay)
@@ -151,7 +159,7 @@ struct VideoPlaybackControls: View {
                 Button {
                     model.skip(by: 10)
                 } label: {
-                    Label("Skip forward 10 seconds", systemImage: "goforward.10")
+                    Label(.videoPlaybackSkipForward, systemImage: "goforward.10")
                         .labelStyle(.iconOnly)
                         .font(.title)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -162,7 +170,7 @@ struct VideoPlaybackControls: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             Button(action: toggleFullscreen) {
-                Label("Exit fullscreen", systemImage: "arrow.down.right.and.arrow.up.left")
+                Label(.videoPlaybackExitFullscreen, systemImage: "arrow.down.right.and.arrow.up.left")
                     .font(.headline)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

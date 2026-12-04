@@ -140,6 +140,24 @@
         }
       }
     },
+    "ANONYMOUS_USER" : {
+      "comment" : "Fallback name when a video uploader's name is unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anonymous User"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匿名用户"
+          }
+        }
+      }
+    },
     "AUTH_EMAIL_ALREADY_REGISTERED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -497,9 +515,6 @@
         }
       }
     },
-    "Close" : {
-
-    },
     "CLOSE" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -603,9 +618,6 @@
         }
       }
     },
-    "Elapsed time" : {
-
-    },
     "EMAIL" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -640,11 +652,23 @@
         }
       }
     },
-    "Emoji" : {
-
-    },
-    "Enter fullscreen" : {
-
+    "EMOJI" : {
+      "comment" : "Accessibility label for the emoji button beside the comment input.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emoji"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表情"
+          }
+        }
+      }
     },
     "ENTER_PASSWORD_DESCRIPTION" : {
       "extractionState" : "manual",
@@ -834,9 +858,6 @@
         }
       }
     },
-    "Exit fullscreen" : {
-
-    },
     "GUEST" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -853,9 +874,6 @@
           }
         }
       }
-    },
-    "Hide controls" : {
-
     },
     "HISTORY_EMPTY" : {
       "extractionState" : "manual",
@@ -1319,6 +1337,58 @@
         }
       }
     },
+    "MESSAGES_SAMPLE_BODY" : {
+      "comment" : "Mock message used to demonstrate how a long message wraps in the inbox.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hello world!~ Hello world!~ Hello world!~ Hello world!~ Hello world!~ Hello world!~ Hello world!~"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你好，世界！～你好，世界！～你好，世界！～你好，世界！～你好，世界！～你好，世界！～你好，世界！～"
+          }
+        }
+      }
+    },
+    "MESSAGES_SAMPLE_CONVERSATION_DESCRIPTION" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This can wait. Prioritize features that are already on the website."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不急着做，先做网页端已经有的东西。"
+          }
+        }
+      }
+    },
+    "MESSAGES_SAMPLE_CONVERSATION_TITLE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private Conversation"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "私聊界面"
+          }
+        }
+      }
+    },
     "NEW_EMAIL_ADDRESS" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1367,6 +1437,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通知"
+          }
+        }
+      }
+    },
+    "NOTIFICATIONS_SAMPLE_BODY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a sample notification"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是一条示例通知"
+          }
+        }
+      }
+    },
+    "NOTIFICATIONS_SAMPLE_LINK_BODY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to open the user profile"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点击进入用户页"
+          }
+        }
+      }
+    },
+    "NOTIFICATIONS_SAMPLE_LINK_TITLE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interactive notification"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可互动的通知"
           }
         }
       }
@@ -1455,15 +1576,6 @@
           }
         }
       }
-    },
-    "Pause" : {
-
-    },
-    "Play" : {
-
-    },
-    "Playback position" : {
-
     },
     "REENTER_PASSWORD" : {
       "extractionState" : "manual",
@@ -1566,9 +1678,6 @@
           }
         }
       }
-    },
-    "Remaining time" : {
-
     },
     "REPLY" : {
       "extractionState" : "manual",
@@ -1690,6 +1799,24 @@
         }
       }
     },
+    "SETTINGS_ABOUT_APPLE_DEVICES" : {
+      "comment" : "Displayed below the KIRAKIRA wordmark. The English phrase continues the brand name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "for Apple Devices"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适用于 Apple 设备"
+          }
+        }
+      }
+    },
     "SETTINGS_APPEARANCE" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1720,6 +1847,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主题"
+          }
+        }
+      }
+    },
+    "SETTINGS_APPEARANCE_COLOR_SCHEME_AUTO" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动"
+          }
+        }
+      }
+    },
+    "SETTINGS_APPEARANCE_COLOR_SCHEME_DARK" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深色"
+          }
+        }
+      }
+    },
+    "SETTINGS_APPEARANCE_COLOR_SCHEME_LIGHT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浅色"
           }
         }
       }
@@ -1788,6 +1966,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "弹幕不透明度"
+          }
+        }
+      }
+    },
+    "SETTINGS_DANMAKU_SAMPLE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sample danmaku"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是一条弹幕"
           }
         }
       }
@@ -2013,6 +2208,24 @@
         }
       }
     },
+    "SETTINGS_SECURITY_PASSWORD_LAST_CHANGED_SAMPLE" : {
+      "comment" : "Placeholder shown while the password's last-changed date is unavailable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last changed: Unknown"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最后更改：未知"
+          }
+        }
+      }
+    },
     "SETTINGS_VIDEO_DISPLAY_STYLE_CARD" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2081,15 +2294,6 @@
           }
         }
       }
-    },
-    "Show controls" : {
-
-    },
-    "Skip backward 10 seconds" : {
-
-    },
-    "Skip forward 10 seconds" : {
-
     },
     "SWITCH_ACCOUNT" : {
       "comment" : "The action of switching the account.",
@@ -2726,6 +2930,197 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开标签编辑页"
+          }
+        }
+      }
+    },
+    "VIDEO_PLAYBACK_ELAPSED_TIME" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elapsed time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已播放时间"
+          }
+        }
+      }
+    },
+    "VIDEO_PLAYBACK_ENTER_FULLSCREEN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter Full Screen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进入全屏"
+          }
+        }
+      }
+    },
+    "VIDEO_PLAYBACK_EXIT_FULLSCREEN" : {
+      "comment" : "Title of the exit button in tabletop playback and its accessibility label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exit Full Screen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出全屏"
+          }
+        }
+      }
+    },
+    "VIDEO_PLAYBACK_HIDE_CONTROLS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide playback controls"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏播放控件"
+          }
+        }
+      }
+    },
+    "VIDEO_PLAYBACK_PAUSE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停"
+          }
+        }
+      }
+    },
+    "VIDEO_PLAYBACK_PLAY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放"
+          }
+        }
+      }
+    },
+    "VIDEO_PLAYBACK_POSITION" : {
+      "comment" : "Accessibility label for the video scrubber.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playback position"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放进度"
+          }
+        }
+      }
+    },
+    "VIDEO_PLAYBACK_REMAINING_TIME" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remaining time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余时间"
+          }
+        }
+      }
+    },
+    "VIDEO_PLAYBACK_SHOW_CONTROLS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show playback controls"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示播放控件"
+          }
+        }
+      }
+    },
+    "VIDEO_PLAYBACK_SKIP_BACKWARD" : {
+      "comment" : "Accessibility label for the button that skips backward by 10 seconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip backward 10 seconds"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快退 10 秒"
+          }
+        }
+      }
+    },
+    "VIDEO_PLAYBACK_SKIP_FORWARD" : {
+      "comment" : "Accessibility label for the button that skips forward by 10 seconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip forward 10 seconds"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快进 10 秒"
           }
         }
       }

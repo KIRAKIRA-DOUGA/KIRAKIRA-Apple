@@ -13,14 +13,14 @@ struct VideoPlaybackTimeline: View {
         HStack(spacing: 8) {
             Text(elapsedText)
                 .foregroundStyle(.secondary)
-                .accessibilityLabel("Elapsed time")
+                .accessibilityLabel(.videoPlaybackElapsedTime)
                 .accessibilityValue(elapsedText)
             Slider(value: $progress, in: 0...1) { editing in
                 isScrubbing = editing
             }
             .sliderThumbVisibility(.hidden)
             .tint(.white)
-            .accessibilityLabel("Playback position")
+            .accessibilityLabel(.videoPlaybackPosition)
             .accessibilityValue(elapsedText)
             .accessibilityAdjustableAction { direction in
                 guard canSeek, let duration, duration > 0 else { return }
@@ -34,7 +34,7 @@ struct VideoPlaybackTimeline: View {
             .opacity(canSeek ? 1 : 0.5)
             Text(remainingText)
                 .foregroundStyle(.secondary)
-                .accessibilityLabel("Remaining time")
+                .accessibilityLabel(.videoPlaybackRemainingTime)
                 .accessibilityValue(remainingText)
         }
         .font(.caption)

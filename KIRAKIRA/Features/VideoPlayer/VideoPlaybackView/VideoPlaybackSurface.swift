@@ -43,7 +43,7 @@ struct VideoPlaybackSurface: View {
                 Color.clear.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(model.controlsVisible ? "Hide controls" : "Show controls")
+            .accessibilityLabel(.videoPlaybackShowControls)
             .accessibilityHidden(model.controlsVisible)
         }
     }

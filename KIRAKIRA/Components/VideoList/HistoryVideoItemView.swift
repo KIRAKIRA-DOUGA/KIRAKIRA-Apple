@@ -52,7 +52,7 @@ struct HistoryVideoItemView: View {
     }
 
     private var uploader: some View {
-        Text(item.uploader.flatMap { $0.isEmpty ? nil : $0 } ?? "Anonymous User")
+        Text(item.uploader.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: .anonymousUser))
             .lineLimit(1)
             .font(.caption2)
             .foregroundStyle(.secondary)

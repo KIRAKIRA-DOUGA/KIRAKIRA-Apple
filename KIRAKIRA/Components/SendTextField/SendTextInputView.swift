@@ -65,7 +65,7 @@ final class SendTextInputView: UIView, UITextViewDelegate, UIGestureRecognizerDe
         addButton.accessibilityLabel = String(localized: .menuMore)
         emojiButton.setImage(UIImage(systemName: "face.smiling"), for: .normal)
         emojiButton.tintColor = .tertiaryLabel
-        emojiButton.accessibilityLabel = String(localized: "Emoji")
+        emojiButton.accessibilityLabel = String(localized: .emoji)
         fieldBackground.contentView.addSubview(emojiButton)
 
         var sendConfiguration = UIButton.Configuration.filled()
@@ -76,7 +76,7 @@ final class SendTextInputView: UIView, UITextViewDelegate, UIGestureRecognizerDe
         sendConfiguration.cornerStyle = .capsule
         sendConfiguration.contentInsets = .zero
         sendButton.configuration = sendConfiguration
-        sendButton.accessibilityLabel = String(localized: "ACTION_SEND")
+        sendButton.accessibilityLabel = String(localized: .actionSend)
         sendButton.addTarget(self, action: #selector(send), for: .touchUpInside)
         fieldBackground.contentView.addSubview(sendButton)
         addButton.isHidden = true
