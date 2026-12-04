@@ -1,6 +1,6 @@
 import UIKit
 
-final class SendTextInputView: UIView, UITextViewDelegate {
+final class SendTextInputView: UIView, UITextViewDelegate, UIGestureRecognizerDelegate {
     private let glassContainer = UIVisualEffectView()
     private let fieldBackground = UIVisualEffectView()
     private let textView = UITextView()
@@ -83,6 +83,11 @@ final class SendTextInputView: UIView, UITextViewDelegate {
         sendButton.isHidden = true
         updateTypography()
 
+        let dismissKeyboardPan = UIPanGestureRecognizer(target: self, action: #selector(dismissKeyboard(_:)))
+        dismissKeyboardPan.maximumNumberOfTouches = 1
+        dismissKeyboardPan.delegate = self
+        addGestureRecognizer(dismissKeyboardPan)
+
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
             (view: SendTextInputView, _: UITraitCollection) in
             view.updateTypography()
@@ -123,6 +128,32 @@ final class SendTextInputView: UIView, UITextViewDelegate {
         applyTextAttributes()
         updateContentLayout()
         onTextChange?(textView.text)
+    }
+
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer, textView.isFirstResponder else { return false }
+        let velocity = pan.velocity(in: self)
+        guard velocity.y > abs(velocity.x) else { return false }
+
+        let location = pan.location(in: textView)
+        let translation = pan.translation(in: textView)
+        let start = CGPoint(x: location.x - translation.x, y: location.y - translation.y)
+        if textView.isScrollEnabled && textView.bounds.contains(start) {
+            return textView.contentOffset.y <= -textView.adjustedContentInset.top
+        }
+        return true
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        otherGestureRecognizer === textView.panGestureRecognizer
+    }
+
+    @objc private func dismissKeyboard(_ pan: UIPanGestureRecognizer) {
+        guard pan.state == .began else { return }
+        textView.resignFirstResponder()
     }
 
     private func updateTypography() {
