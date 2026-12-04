@@ -61,14 +61,14 @@ final class FollowListViewModel {
         }
 
         do {
-            let endpoint: Endpoint =
+            let endpoint: Endpoint<GetFollowListResponseDTO> =
                 switch kind {
                 case .following:
                     .getFollowingList(uid: uid, page: requestedPage, pageSize: pageSize)
                 case .followers:
                     .getFollowerList(uid: uid, page: requestedPage, pageSize: pageSize)
                 }
-            let response: GetFollowListResponseDTO = try await apiService.request(
+            let response = try await apiService.request(
                 endpoint, credentials: snapshot.credentials, bootstrapHint: snapshot.bootstrapHint
             )
             try Task.checkCancellation()

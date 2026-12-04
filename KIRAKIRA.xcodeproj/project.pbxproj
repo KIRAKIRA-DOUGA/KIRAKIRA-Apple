@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		456EE4462ED24F720040A84A /* VariableBlur in Frameworks */ = {isa = PBXBuildFile; productRef = 456EE4452ED24F720040A84A /* VariableBlur */; };
+		8D6AD8F93093260D004033C4 /* Alamofire in Frameworks */ = {isa = PBXBuildFile; productRef = 8D6AD8F83093260D004033C4 /* Alamofire */; };
 		8DFD93542EDC997400F18746 /* Flow in Frameworks */ = {isa = PBXBuildFile; productRef = 8DFD93532EDC997400F18746 /* Flow */; };
 		8DFD93612EDC9D1000F18746 /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = 8DFD93602EDC9D1000F18746 /* Kingfisher */; };
 /* End PBXBuildFile section */
@@ -50,6 +51,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8DFD93612EDC9D1000F18746 /* Kingfisher in Frameworks */,
+				8D6AD8F93093260D004033C4 /* Alamofire in Frameworks */,
 				8DFD93542EDC997400F18746 /* Flow in Frameworks */,
 				456EE4462ED24F720040A84A /* VariableBlur in Frameworks */,
 			);
@@ -110,6 +112,7 @@
 				456EE4452ED24F720040A84A /* VariableBlur */,
 				8DFD93532EDC997400F18746 /* Flow */,
 				8DFD93602EDC9D1000F18746 /* Kingfisher */,
+				8D6AD8F83093260D004033C4 /* Alamofire */,
 			);
 			productName = KIRAKIRA;
 			productReference = 456EE4032ED24D6B0040A84A /* KIRAKIRA.app */;
@@ -170,6 +173,7 @@
 				456EE4442ED24F720040A84A /* XCRemoteSwiftPackageReference "VariableBlur" */,
 				8DFD93522EDC997400F18746 /* XCRemoteSwiftPackageReference "SwiftUI-Flow" */,
 				8DFD935F2EDC9D1000F18746 /* XCRemoteSwiftPackageReference "Kingfisher" */,
+				8D6AD8F73093260D004033C4 /* XCRemoteSwiftPackageReference "Alamofire" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 456EE4042ED24D6B0040A84A /* Products */;
@@ -372,6 +376,7 @@
 				INFOPLIST_KEY_UIStatusBarHidden = NO;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 27.2;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -414,6 +419,7 @@
 				INFOPLIST_KEY_UIStatusBarHidden = NO;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 27.2;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -520,6 +526,14 @@
 				kind = branch;
 			};
 		};
+		8D6AD8F73093260D004033C4 /* XCRemoteSwiftPackageReference "Alamofire" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Alamofire/Alamofire";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.12.2;
+			};
+		};
 		8DFD93522EDC997400F18746 /* XCRemoteSwiftPackageReference "SwiftUI-Flow" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/tevelee/SwiftUI-Flow";
@@ -543,6 +557,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 456EE4442ED24F720040A84A /* XCRemoteSwiftPackageReference "VariableBlur" */;
 			productName = VariableBlur;
+		};
+		8D6AD8F83093260D004033C4 /* Alamofire */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8D6AD8F73093260D004033C4 /* XCRemoteSwiftPackageReference "Alamofire" */;
+			productName = Alamofire;
 		};
 		8DFD93532EDC997400F18746 /* Flow */ = {
 			isa = XCSwiftPackageProductDependency;

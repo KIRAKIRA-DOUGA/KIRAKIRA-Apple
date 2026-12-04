@@ -10,18 +10,11 @@ actor ControlledRelationshipAPI: APIServiceProtocol {
 
     var requestCount: Int { credentials.count }
 
-    func request<T: Decodable & Sendable>(_ endpoint: Endpoint, credentials: Credentials?, bootstrapHint: String?)
-        async throws -> T
-    {
-        try await response(credentials: credentials)
-    }
-
-    func request<T: Decodable & Sendable, U: Encodable & Sendable>(
-        _ endpoint: Endpoint,
-        body: U?,
+    func request<Response: Decodable & Sendable>(
+        _ endpoint: Endpoint<Response>,
         credentials: Credentials?,
         bootstrapHint: String?
-    ) async throws -> T {
+    ) async throws -> Response {
         try await response(credentials: credentials)
     }
 

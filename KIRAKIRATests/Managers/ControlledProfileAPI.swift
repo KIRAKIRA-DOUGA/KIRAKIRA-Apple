@@ -8,18 +8,11 @@ actor ControlledProfileAPI: APIServiceProtocol {
     private var continuations: [String: CheckedContinuation<Data, Error>] = [:]
     private var observers: [String: [CheckedContinuation<Void, Never>]] = [:]
 
-    func request<T: Decodable & Sendable>(_ endpoint: Endpoint, credentials: Credentials?, bootstrapHint: String?)
-        async throws -> T
-    {
-        try await response(endpoint)
-    }
-
-    func request<T: Decodable & Sendable, U: Encodable & Sendable>(
-        _ endpoint: Endpoint,
-        body: U?,
+    func request<Response: Decodable & Sendable>(
+        _ endpoint: Endpoint<Response>,
         credentials: Credentials?,
         bootstrapHint: String?
-    ) async throws -> T {
+    ) async throws -> Response {
         try await response(endpoint)
     }
 
@@ -47,14 +40,14 @@ actor ControlledProfileAPI: APIServiceProtocol {
         )
     }
 
-    private func response<T: Decodable & Sendable>(_ endpoint: Endpoint) async throws -> T {
+    private func response<Response: Decodable & Sendable>(_ endpoint: Endpoint<Response>) async throws -> Response {
         let resource: String
-        switch endpoint {
-        case .getUserInfo: resource = "profile"
-        case .getUserVideos: resource = "videos"
-        case .getFollowStats: resource = "stats"
-        case .unblockUser:
-            return try JSONDecoder().decode(T.self, from: Data(#"{"success":true}"#.utf8))
+        switch endpoint.path {
+        case "/user/info": resource = "profile"
+        case "/video/user": resource = "videos"
+        case "/feed/stats": resource = "stats"
+        case "/block/delete/user":
+            return try JSONDecoder().decode(Response.self, from: Data(#"{"success":true}"#.utf8))
         default: throw URLError(.unsupportedURL)
         }
         let index = counts[resource, default: 0]
@@ -66,6 +59,6 @@ actor ControlledProfileAPI: APIServiceProtocol {
                 observer.resume()
             }
         }
-        return try JSONDecoder().decode(T.self, from: data)
+        return try JSONDecoder().decode(Response.self, from: data)
     }
 }

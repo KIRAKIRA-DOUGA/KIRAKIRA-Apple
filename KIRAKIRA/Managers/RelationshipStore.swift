@@ -58,12 +58,14 @@ final class RelationshipStore {
         await perform(relationship: relationship) { credentials, bootstrapHint in
             if following {
                 try await self.apiService.request(
-                    .followUser, body: FollowUserRequestDTO(followingUid: uid), credentials: credentials,
+                    .followUser(FollowUserRequestDTO(followingUid: uid)),
+                    credentials: credentials,
                     bootstrapHint: bootstrapHint
                 )
             } else {
                 try await self.apiService.request(
-                    .unfollowUser, body: UnfollowUserRequestDTO(unfollowingUid: uid), credentials: credentials,
+                    .unfollowUser(UnfollowUserRequestDTO(unfollowingUid: uid)),
+                    credentials: credentials,
                     bootstrapHint: bootstrapHint
                 )
             }
@@ -77,9 +79,9 @@ final class RelationshipStore {
         guard !relationship.isSelf else { return }
         let blocked = !relationship.isBlocked
         await perform(relationship: relationship) { credentials, bootstrapHint in
-            try await self.apiService.request(
-                blocked ? .blockUser : .unblockUser,
-                body: BlockUserRequestDTO(blockUid: uid),
+            let body = BlockUserRequestDTO(blockUid: uid)
+            return try await self.apiService.request(
+                blocked ? .blockUser(body) : .unblockUser(body),
                 credentials: credentials, bootstrapHint: bootstrapHint
             )
         } apply: {
@@ -92,9 +94,9 @@ final class RelationshipStore {
         guard !relationship.isSelf else { return }
         let hidden = !relationship.isHidden
         await perform(relationship: relationship) { credentials, bootstrapHint in
-            try await self.apiService.request(
-                hidden ? .hideUser : .showUser,
-                body: HideUserRequestDTO(hideUid: uid),
+            let body = HideUserRequestDTO(hideUid: uid)
+            return try await self.apiService.request(
+                hidden ? .hideUser(body) : .showUser(body),
                 credentials: credentials, bootstrapHint: bootstrapHint
             )
         } apply: {

@@ -56,8 +56,7 @@ final class AuthManager {
 
     func checkLoginMethod(email: String) async -> AuthenticatorType? {
         await perform {
-            let response: CheckTwoFactorResponseDTO = try await apiService.request(
-                .checkTwoFactor(email: email), credentials: nil)
+            let response = try await apiService.request(.checkTwoFactor(email: email), credentials: nil)
             guard response.success else { throw AuthFailure.server(response.message) }
             return response.have2FA ? (response.type ?? .none) : .none
         }
@@ -77,7 +76,7 @@ final class AuthManager {
                 clientOtp: clientOtp?.nilIfEmpty,
                 verificationCode: verificationCode?.nilIfEmpty
             )
-            let response: UserLoginResponseDTO = try await apiService.request(.login, body: request, credentials: nil)
+            let response = try await apiService.request(.login(request), credentials: nil)
             guard response.success,
                 let token = response.token,
                 let uid = response.uid,
@@ -125,8 +124,7 @@ final class AuthManager {
                 username: username,
                 userNickname: nickname.nilIfEmpty
             )
-            let response: UserRegistrationResponseDTO = try await apiService.request(
-                .register, body: request, credentials: nil)
+            let response = try await apiService.request(.register(request), credentials: nil)
             guard response.success,
                 let token = response.token,
                 let uid = response.uid,
@@ -157,11 +155,7 @@ final class AuthManager {
                 mailTemplate: purpose.mailTemplate,
                 exclusiveBusinessName: purpose.rawValue
             )
-            let response: SendEmailVerificationCodeResponseDTO = try await apiService.request(
-                .sendEmailVerificationCode,
-                body: request,
-                credentials: nil
-            )
+            let response = try await apiService.request(.sendEmailVerificationCode(request), credentials: nil)
             guard response.success else {
                 if response.isCoolingDown {
                     throw AuthFailure.server(String(localized: .authTooManyRequests))
@@ -178,8 +172,7 @@ final class AuthManager {
 
     func isEmailAvailable(_ email: String) async -> Bool {
         let result: Bool? = await perform {
-            let response: EmailExistsResponseDTO = try await apiService.request(
-                .checkEmailExists(email: email), credentials: nil)
+            let response = try await apiService.request(.checkEmailExists(email: email), credentials: nil)
             guard response.success else { throw AuthFailure.server(response.message) }
             guard !response.exists else {
                 throw AuthFailure.server(String(localized: .authEmailAlreadyRegistered))
@@ -191,8 +184,7 @@ final class AuthManager {
 
     func isUsernameAvailable(_ username: String) async -> Bool {
         let result: Bool? = await perform {
-            let response: UsernameResponseDTO = try await apiService.request(
-                .checkUsername(username: username), credentials: nil)
+            let response = try await apiService.request(.checkUsername(username: username), credentials: nil)
             guard response.success else { throw AuthFailure.server(response.message) }
             guard response.isAvailableUsername else {
                 throw AuthFailure.server(String(localized: .authUsernameUnavailable))
@@ -205,8 +197,7 @@ final class AuthManager {
     func isInvitationCodeAvailable(_ invitationCode: String) async -> Bool {
         let result: Bool? = await perform {
             let request = InvitationCodeRequestDTO(invitationCode: invitationCode)
-            let response: InvitationCodeResponseDTO = try await apiService.request(
-                .checkInvitationCode, body: request, credentials: nil)
+            let response = try await apiService.request(.checkInvitationCode(request), credentials: nil)
             guard response.success, response.isAvailableInvitationCode else {
                 throw AuthFailure.server(response.message ?? String(localized: .authInvitationCodeInvalid))
             }
@@ -259,7 +250,7 @@ final class AuthManager {
             accounts = updatedAccounts
             continueAsGuest()
             do {
-                let _: UserLogoutResponseDTO = try await apiService.request(
+                try await apiService.request(
                     .logout, credentials: account, bootstrapHint: requestSession.bootstrapHint)
             } catch is CancellationError {
                 return true
@@ -305,9 +296,8 @@ final class AuthManager {
         guard let account = accounts.first(where: { $0.id == id }) else { return }
         do {
             let request = SelfUserInfoRequestDTO(uuid: account.credentials.uuid, token: account.credentials.token)
-            let response: SelfUserInfoResponseDTO = try await apiService.request(
-                .getSelfInfo,
-                body: request,
+            let response = try await apiService.request(
+                .getSelfInfo(request),
                 credentials: account.credentials,
                 bootstrapHint: account.userDataBootstrapHint
             )
@@ -317,9 +307,8 @@ final class AuthManager {
             let updatedAccount = account.updatingProfile(profile)
             guard try storeUpdatedAccount(updatedAccount, originalToken: account.credentials.token) else { return }
 
-            let stats: FollowStatsResponseDTO = try await apiService.request(
+            let stats = try await apiService.request(
                 .getFollowStats(uid: account.credentials.uid),
-                body: nil as String?,
                 credentials: account.credentials,
                 bootstrapHint: account.userDataBootstrapHint
             )

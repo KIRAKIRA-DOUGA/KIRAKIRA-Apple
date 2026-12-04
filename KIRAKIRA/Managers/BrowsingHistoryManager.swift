@@ -96,9 +96,8 @@ final class BrowsingHistoryManager {
         )
 
         do {
-            let response: UpdateBrowsingHistoryResponseDTO = try await apiService.request(
-                .updateBrowsingHistory,
-                body: request,
+            let response = try await apiService.request(
+                .updateBrowsingHistory(request),
                 credentials: account,
                 bootstrapHint: snapshot.bootstrapHint
             )
@@ -135,7 +134,7 @@ final class BrowsingHistoryManager {
 
         do {
             try Task.checkCancellation()
-            let response: GetBrowsingHistoryResponseDTO = try await apiService.request(
+            let response = try await apiService.request(
                 .getBrowsingHistory(videoTitle: videoTitle),
                 credentials: snapshot.credentials, bootstrapHint: snapshot.bootstrapHint
             )

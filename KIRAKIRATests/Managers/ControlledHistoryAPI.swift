@@ -15,18 +15,11 @@ actor ControlledHistoryAPI: APIServiceProtocol {
 
     var requestCount: Int { requests.count }
 
-    func request<T: Decodable & Sendable>(_ endpoint: Endpoint, credentials: Credentials?, bootstrapHint: String?)
-        async throws -> T
-    {
-        try await response(endpoint: endpoint, credentials: credentials, bootstrapHint: bootstrapHint)
-    }
-
-    func request<T: Decodable & Sendable, U: Encodable & Sendable>(
-        _ endpoint: Endpoint,
-        body: U?,
+    func request<Response: Decodable & Sendable>(
+        _ endpoint: Endpoint<Response>,
         credentials: Credentials?,
         bootstrapHint: String?
-    ) async throws -> T {
+    ) async throws -> Response {
         try await response(endpoint: endpoint, credentials: credentials, bootstrapHint: bootstrapHint)
     }
 
@@ -53,13 +46,13 @@ actor ControlledHistoryAPI: APIServiceProtocol {
         continuations.removeValue(forKey: index)?.resume(throwing: URLError(.cannotConnectToHost))
     }
 
-    private func response<T: Decodable & Sendable>(
-        endpoint: Endpoint, credentials: Credentials?, bootstrapHint: String?
-    ) async throws -> T {
+    private func response<Response: Decodable & Sendable>(
+        endpoint: Endpoint<Response>, credentials: Credentials?, bootstrapHint: String?
+    ) async throws -> Response {
         let isRecord: Bool
-        switch endpoint {
-        case .getBrowsingHistory: isRecord = false
-        case .updateBrowsingHistory: isRecord = true
+        switch endpoint.path {
+        case "/history/filter": isRecord = false
+        case "/history/merge": isRecord = true
         default: throw URLError(.unsupportedURL)
         }
         let request = Request(credentials: credentials, isRecord: isRecord)
@@ -73,6 +66,6 @@ actor ControlledHistoryAPI: APIServiceProtocol {
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
-        return try decoder.decode(T.self, from: data)
+        return try decoder.decode(Response.self, from: data)
     }
 }

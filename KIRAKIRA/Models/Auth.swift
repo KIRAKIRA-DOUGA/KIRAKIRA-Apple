@@ -94,5 +94,3 @@ nonisolated struct UsernameResponseDTO: Codable {
     let isAvailableUsername: Bool
     let message: String?
 }
-
-nonisolated struct UserLogoutResponseDTO: Codable {}
