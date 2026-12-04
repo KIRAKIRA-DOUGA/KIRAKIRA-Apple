@@ -7,6 +7,7 @@ struct VideoDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.toolbarVerticalEdge) private var verticalEdge
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(AppServices.self) private var services
     @State private var isShowingLogin = false
@@ -26,7 +27,25 @@ struct VideoDetailView: View {
     @State private var disliked = false
     @State private var collected = false
     @State private var isCompactLandscape = false
+    @State private var isPortrait = true
+    @State private var hasDeviceHinge = false
     @State private var player: AVPlayer?
+    private var usesBlackStatusBar: Bool {
+        #if os(iOS)
+            guard UIDevice.current.userInterfaceIdiom == .phone, verticalEdge == nil else {
+                return false
+            }
+            if hasDeviceHinge {
+                return isPortrait
+            }
+            return horizontalSizeClass == .compact
+        #else
+            false
+        #endif
+    }
+    private var ignoresTopSafeAreaForPlayer: Bool {
+        hasDeviceHinge && !usesBlackStatusBar
+    }
     private var uploaderRelationship: UserRelationship? {
         guard let uid = viewModel.state.value?.video.uploaderInfo?.uid else { return nil }
         return services.relationships.relationship(for: uid)
@@ -108,6 +127,13 @@ struct VideoDetailView: View {
                     playbackHistoryController?.flush()
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if usesBlackStatusBar {
+                    Color.clear
+                        .frame(height: 0)
+                        .background(.black, ignoresSafeAreaEdges: .top)
+                }
+            }
             .toolbar {
                 if verticalEdge != nil || player == nil {
                     ToolbarItem(placement: .cancellationAction) {
@@ -122,6 +148,11 @@ struct VideoDetailView: View {
                     }
                 }
             }
+            .toolbarVisibility(verticalEdge == nil && player != nil ? .hidden : .automatic, for: .navigationBar)
+            .toolbarVisibility(.visible, for: .statusBar)
+            .toolbarColorScheme(usesBlackStatusBar ? .dark : nil, for: .statusBar)
+            .toolbarBackground(.black, for: .statusBar)
+            .toolbarBackgroundVisibility(usesBlackStatusBar ? .visible : .hidden, for: .statusBar)
             .sheet(isPresented: $isShowingDetailsSheet) {
                 if let video = viewModel.state.value?.video {
                     NavigationStack {
@@ -130,9 +161,6 @@ struct VideoDetailView: View {
                     .presentationDetents([.medium, .large])
                 }
             }
-            .toolbarBackground(.black, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .environment(
                 \.presentLogin,
                 PresentLoginAction(id: namespace) {
@@ -157,6 +185,18 @@ struct VideoDetailView: View {
                 Text(uploaderRelationship?.errorMessage ?? String(localized: .errorRequestFailed))
             }
         }
+        .onHingeChange { _, newContext in
+            hasDeviceHinge = newContext.hinge != nil
+        }
+        .onGeometryChange(for: Bool?.self) { geometry in
+            guard geometry.size.width > 0, geometry.size.height > 0 else { return nil }
+            let width = geometry.size.width + geometry.safeAreaInsets.leading + geometry.safeAreaInsets.trailing
+            let height = geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
+            return height >= width
+        } action: { newValue in
+            guard let newValue else { return }
+            isPortrait = newValue
+        }
         .modifier(VideoPlaybackGeometryObserver { isCompactLandscape = $0 })
     }
 
@@ -165,9 +205,14 @@ struct VideoDetailView: View {
         GeometryReader { geometry in
             let idealHorizontalRatio: CGFloat = geometry.size.width >= 1000 ? 2 / 3 : 3 / 5
             let verticalPlayerHeight = min(geometry.size.width * 9 / 16, geometry.size.height * 0.42)
+            let horizontalMaxPlayerHeight = geometry.size.height > 0 ? geometry.size.height * 0.65 : nil
 
             ArrangementView {
-                VideoDetailPrimaryPane {
+                VideoDetailPrimaryPane(
+                    horizontalMaxPlayerHeight: horizontalMaxPlayerHeight,
+                    extendsBackgroundIntoSafeArea: usesBlackStatusBar,
+                    ignoresTopSafeArea: ignoresTopSafeAreaForPlayer
+                ) {
                     videoPlayer(video: video)
                 } info: {
                     info(video: video)
@@ -191,12 +236,8 @@ struct VideoDetailView: View {
             if let player {
                 VideoPlaybackView(player: player, isCompactLandscape: isCompactLandscape, onClose: { dismiss() })
                     .id(ObjectIdentifier(player))
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .layoutPriority(1)
             } else {
                 Color.black
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .layoutPriority(1)
                     .task {
                         guard !Task.isCancelled, services.auth.session.snapshot.id == sessionID else { return }
                         if let url = video.videoPart.first?.m3u8URL {
@@ -211,6 +252,7 @@ struct VideoDetailView: View {
                     }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
@@ -486,22 +528,47 @@ private enum VideoPlayerTab: Hashable, CaseIterable {
 
 private struct VideoDetailPrimaryPane<Player: View, Info: View>: View {
     @Environment(\.splitArrangementAxis) private var splitAxis
+    let horizontalMaxPlayerHeight: CGFloat?
+    let extendsBackgroundIntoSafeArea: Bool
+    let ignoresTopSafeArea: Bool
     @ViewBuilder let player: () -> Player
     @ViewBuilder let info: () -> Info
 
+    private var playerBackgroundSafeAreaEdges: Edge.Set {
+        guard extendsBackgroundIntoSafeArea else { return [] }
+        return splitAxis == .horizontal ? [.top, .leading] : [.top, .horizontal]
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            player()
-                .frame(
-                    maxWidth: .infinity,
-                    maxHeight: splitAxis == .horizontal ? nil : .infinity,
-                    alignment: .center
-                )
+            playerContainer
             if splitAxis == .horizontal {
                 info()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder
+    private var playerContainer: some View {
+        if splitAxis == .horizontal {
+            Color.clear
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .frame(maxHeight: horizontalMaxPlayerHeight)
+                .overlay {
+                    player()
+                }
+                .background(.black, ignoresSafeAreaEdges: playerBackgroundSafeAreaEdges)
+                .ignoresSafeArea(edges: ignoresTopSafeArea ? .top : [])
+                .layoutPriority(1)
+        } else {
+            player()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .background(.black, ignoresSafeAreaEdges: playerBackgroundSafeAreaEdges)
+                .ignoresSafeArea(edges: ignoresTopSafeArea ? .top : [])
+                .layoutPriority(1)
+        }
     }
 }
 

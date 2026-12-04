@@ -36,6 +36,7 @@ struct VideoPlaybackView: View {
             .background(.black)
             .persistentSystemOverlays(.hidden)
             .toolbarVisibility(.hidden, for: .statusBar)
+            .toolbarColorScheme(.dark, for: .statusBar)
             .navigationTransition(.zoom(sourceID: "playbackview", in: namespace))
             .modifier(
                 VideoPlaybackGeometryObserver { isCompactLandscape in
