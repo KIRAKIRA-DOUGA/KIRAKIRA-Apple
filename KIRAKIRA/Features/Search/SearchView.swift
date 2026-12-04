@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct SearchView: View {
+    let animationNamespace: Namespace.ID
+    @State private var searchText: String = ""
+
     private let columns: [GridItem] = [
         GridItem(.adaptive(minimum: 140), spacing: 10)
     ]
@@ -10,7 +13,10 @@ struct SearchView: View {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(Category.allCases) { category in
-                        CategoryCard(name: category.name, icon: category.systemImage, color: category.color)
+                        NavigationLink(value: category) {
+                            CategoryCard(name: category.name, icon: category.systemImage, color: category.color)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding()
@@ -18,6 +24,10 @@ struct SearchView: View {
             .background(Color(UIColor.systemGroupedBackground))
             .navigationTitle(.search)
             .toolbarTitleDisplayMode(.inlineLarge)
+            .searchable(text: $searchText)
+            .navigationDestination(for: Category.self) { category in
+                CategoryVideoListView(category: category, animationNamespace: animationNamespace)
+            }
         }
     }
 }
@@ -49,6 +59,7 @@ private struct CategoryCard: View {
     }
 }
 
-#Preview {
-    SearchView()
+#Preview(traits: .commonPreviewTrait) {
+    @Previewable @Namespace var animationNamespace
+    SearchView(animationNamespace: animationNamespace)
 }

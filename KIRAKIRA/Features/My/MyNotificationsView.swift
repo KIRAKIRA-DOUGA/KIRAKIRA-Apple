@@ -12,12 +12,12 @@ struct MyNotificationsView: View {
                             Text(verbatim: "2025/12/08")
                                 .font(.subheadline)
                         } label: {
-                            Text(verbatim: "昵称")
+                            Text(.settingsProfileNickname)
                                 .font(.headline)
                                 .fontWeight(.semibold)
                         }
                         .padding(.trailing, 22)
-                        Text(verbatim: "这是通知内容")
+                        Text(.notificationsSampleBody)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -31,12 +31,12 @@ struct MyNotificationsView: View {
                             Text(verbatim: "2025/12/08")
                                 .font(.subheadline)
                         } label: {
-                            Text(verbatim: "这是一条可以点击的通知")
+                            Text(.notificationsSampleLinkTitle)
                                 .font(.headline)
                                 .fontWeight(.semibold)
                         }
                     }
-                    Text(verbatim: "点击进入用户页")
+                    Text(.notificationsSampleLinkBody)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

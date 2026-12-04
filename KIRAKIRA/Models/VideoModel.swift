@@ -1,14 +1,14 @@
 import Foundation
 import os
 
-struct GetVideoByKvidResponseDTO: Codable, Equatable {
+nonisolated struct GetVideoByKvidResponseDTO: Codable, Equatable {
     let video: VideoItem
     let isBlocked: Bool
     let isBlockedByOther: Bool
     let isHidden: Bool
 }
 
-struct VideoItem: Codable, Identifiable, Equatable {
+nonisolated struct VideoItem: Codable, Identifiable, Equatable {
     let videoId: Int
     let videoPart: [VideoPartDTO]
     let title: String
@@ -24,7 +24,7 @@ struct VideoItem: Codable, Identifiable, Equatable {
 
     var id: Int { videoId }
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         return lhs.videoId == rhs.videoId
     }
 
@@ -41,7 +41,7 @@ struct VideoItem: Codable, Identifiable, Equatable {
 
 }
 
-struct VideoPartDTO: Codable, Identifiable {
+nonisolated struct VideoPartDTO: Codable, Identifiable {
     let id: Int
     let videoPartTitle: String
     let link: String
@@ -55,14 +55,14 @@ struct VideoPartDTO: Codable, Identifiable {
     }
 }
 
-struct ThumbVideoResponseDTO: Codable {
+nonisolated struct ThumbVideoResponseDTO: Codable {
     let success: Bool?
     let message: String?
     let videosCount: Int
     let videos: [ThumbVideoItem]
 }
 
-struct ThumbVideoItem: Codable, Identifiable, Equatable {
+nonisolated struct ThumbVideoItem: Codable, Identifiable, Equatable {
     let videoId: Int
     let title: String
     let image: String?  // path of the thumbnail image

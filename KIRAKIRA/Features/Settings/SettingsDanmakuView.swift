@@ -11,7 +11,7 @@ struct SettingsDanmakuView: View {
                 Image("SampleLandscape")
                     .resizable()
                     .aspectRatio(16 / 9, contentMode: .fill)
-                Text(verbatim: "这是一条弹幕")
+                Text(.settingsDanmakuSample)
                     .font(.system(size: danmakuSize, weight: .semibold))
                     .opacity(danmakuOpacity)
                     .shadow(color: .black, radius: 1)

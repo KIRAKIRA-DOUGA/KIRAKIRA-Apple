@@ -15,14 +15,13 @@ struct SettingsProfileView: View {
 
     private let bioMaxLength = 200
 
-    init() {
-        let account = AuthManager.shared.credentials
-        _username = State(initialValue: account?.username ?? "")
-        _name = State(initialValue: account?.userNickname ?? "")
-        _bio = State(initialValue: account?.signature ?? "")
-        _birthday = State(initialValue: Self.parseBirthday(account?.userBirthday))
-        _avatarId = State(initialValue: account?.avatar)
-        _bannerId = State(initialValue: account?.userBannerImage)
+    init(account: UserAccount?) {
+        username = account?.username ?? ""
+        name = account?.userNickname ?? ""
+        bio = account?.signature ?? ""
+        birthday = Self.parseBirthday(account?.userBirthday)
+        avatarId = account?.avatar
+        bannerId = account?.userBannerImage
     }
 
     var body: some View {
@@ -154,5 +153,5 @@ struct SettingsProfileView: View {
 }
 
 #Preview {
-    SettingsProfileView()
+    SettingsProfileView(account: nil)
 }

@@ -2,38 +2,46 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(GlobalStateManager.self) private var globalStateManager
-    @State private var authManager = AuthManager.shared
+    @Environment(AppServices.self) private var services
+    @State private var path: NavigationPath
+    @State private var logoutError: String?
+    private var authManager: AuthManager { services.auth }
+
+    init(initialDestination: SettingsPath? = nil) {
+        var initialPath = NavigationPath()
+        if let initialDestination {
+            initialPath.append(initialDestination)
+        }
+        path = initialPath
+    }
 
     var body: some View {
-        @Bindable var globalStateManager = globalStateManager
-
-        NavigationStack(path: $globalStateManager.settingsPath) {
+        NavigationStack(path: $path) {
             List {
                 if authManager.isAuthenticated {
                     Section {
                         NavigationLink(value: SettingsPath.profile) {
                             Label(.settingsProfile, systemImage: "person.crop.circle")
                         }
-                        
+
                         NavigationLink {
-                            
+
                         } label: {
                             Label(.settingsPrivacy, systemImage: "hand.raised")
                         }
-                        
+
                         NavigationLink(value: SettingsPath.security) {
                             Label(.security, systemImage: "lock")
                         }
-                        
+
                         NavigationLink {
-                            
+
                         } label: {
                             Label(.settingsBlockAndHide, systemImage: "nosign")
                         }
-                        
+
                         NavigationLink {
-                            
+
                         } label: {
                             Label(.invitationCode, systemImage: "gift")
                         }
@@ -69,7 +77,7 @@ struct SettingsView: View {
                 } header: {
                     Text(.settingsGeneral)
                 }
-                
+
                 Section {
                     NavigationLink {
                         SettingsSwitchAccountView()
@@ -79,27 +87,42 @@ struct SettingsView: View {
 
                     if authManager.isAuthenticated {
                         Button(.logOut, role: .destructive) {
-                            Task { await authManager.logout() }
+                            Task {
+                                await authManager.logout()
+                                logoutError = authManager.errorMessage
+                            }
                         }
-                            .foregroundStyle(.red)
+                        .foregroundStyle(.red)
                     }
                 }
             }
             .navigationTitle(.settings)
+            .alert(
+                String(localized: .errorOperationFailed),
+                isPresented: Binding(
+                    get: { logoutError != nil },
+                    set: { if !$0 { logoutError = nil } }
+                )
+            ) {
+                Button(.actionOk) { logoutError = nil }
+            } message: {
+                Text(logoutError ?? "")
+            }
             .navigationDestination(for: SettingsPath.self) { route in
                 switch route {
                 case .profile:
-                    SettingsProfileView()
+                    SettingsProfileView(account: authManager.currentAccount)
+                        .id(authManager.session.snapshot.id)
                 case .security:
-                    SettingsSecurityView(path: $globalStateManager.settingsPath)
+                    SettingsSecurityView(path: $path)
                 case .changeEmailPasswordVerification:
-                    ChangeEmailPasswordVerification(path: $globalStateManager.settingsPath)
+                    ChangeEmailPasswordVerification(path: $path)
                 case .changeEmailNewAddress:
-                    ChangeEmailViewNewAddress(path: $globalStateManager.settingsPath)
+                    ChangeEmailViewNewAddress(path: $path)
                 case .changeEmailNewAddressVerification:
-                    ChangeEmailViewNewAddressVerification(path: $globalStateManager.settingsPath)
+                    ChangeEmailViewNewAddressVerification(path: $path)
                 case .changeEmailSuccess:
-                    ChangeEmailViewSuccess(path: $globalStateManager.settingsPath)
+                    ChangeEmailViewSuccess(path: $path)
                 }
             }
             .toolbar {

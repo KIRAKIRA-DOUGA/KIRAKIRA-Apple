@@ -1,10 +1,10 @@
 import Foundation
 
-struct DanmakuResponseDTO: Codable {
+nonisolated struct DanmakuResponseDTO: Codable {
     let danmaku: [DanmakuDTO]
 }
 
-struct DanmakuDTO: Codable, Identifiable, Equatable {
+nonisolated struct DanmakuDTO: Codable, Identifiable, Equatable {
     let _id: String
     let text: String  // the danmaku content
     let color: String  // hex color code, e.g. "#FFFFFF"

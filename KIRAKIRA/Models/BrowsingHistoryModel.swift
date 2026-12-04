@@ -33,20 +33,20 @@ struct BrowsingHistoryItem: Codable, Identifiable, Equatable {
     }
 }
 
-struct GetBrowsingHistoryResponseDTO: Codable {
+nonisolated struct GetBrowsingHistoryResponseDTO: Codable {
     let success: Bool
     let message: String?
     let result: [BrowsingHistoryItem]?
 }
 
-struct UpdateBrowsingHistoryRequestDTO: Codable {
+nonisolated struct UpdateBrowsingHistoryRequestDTO: Codable {
     let uuid: String
     let category: BrowsingHistoryCategory
     let id: String
     let anchor: String
 }
 
-struct UpdateBrowsingHistoryResponseDTO: Codable {
+nonisolated struct UpdateBrowsingHistoryResponseDTO: Codable {
     let success: Bool
     let message: String?
 }

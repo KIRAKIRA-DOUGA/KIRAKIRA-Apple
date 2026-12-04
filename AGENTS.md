@@ -17,6 +17,8 @@ The project targets iPhone, iPad, and Apple Vision. Keep `Package.resolved` chan
 
 Use four-space indentation and standard Swift formatting: opening braces on the declaration line, trailing commas in multiline arguments when they improve diffs, and one primary type per file. Name types in `UpperCamelCase` and properties/functions in `lowerCamelCase`. Match established suffixes such as `View`, `ViewModel`, `Manager`, `Model`, and `DTO`. Keep UI state on `@MainActor`; prefer structured concurrency (`async`/`await`) and actors for shared mutable services. No SwiftLint or SwiftFormat configuration is committed, so use Xcode formatting and remove warnings before review.
 
+When initializing `@State` in a view initializer, prefer direct assignment such as `username = account?.username ?? ""` over `_username = State(wrappedValue: ...)` or `State(initialValue:)`. Declare the state without a default and initialize it once. Keep explicit backing-storage initialization when direct assignment would write to already initialized storage, including optional state with an implicit `nil` default.
+
 ## Refresh and Cancellation Handling
 
 Treat task cancellation as control flow, not as a user-visible request failure. `URLSession` can report a cancelled request as `URLError.cancelled`; normalize that error to `CancellationError` in `APIService` so every feature receives the same cancellation type. Do not show `error.localizedDescription` for cancellation, because it produces messages such as “Cancelled” or “已取消”.
@@ -39,7 +41,7 @@ do {
 
 ## Testing Guidelines
 
-There is currently no checked-in test target. New logic should add an XCTest target named `KIRAKIRATests`, mirroring source folders, with files such as `APIServiceTests.swift` and methods such as `testRequestRejectsHTTPError()`. Favor deterministic unit tests with mocked API boundaries; add UI tests only for critical flows. Run tests from Xcode with Command-U or with `xcodebuild test` against an installed simulator. No coverage threshold is enforced, but changed state transitions and error paths should be covered.
+Use Swift Testing for the `KIRAKIRATests` target. Organize test files to mirror source folders, and mark test functions with `@Test` and assertions with `#expect` or `#require`. Favor deterministic unit tests with mocked API boundaries; add UI tests only for critical flows. Run tests from Xcode with Command-U or with `xcodebuild test` against an installed simulator. No coverage threshold is enforced, but changed state transitions and error paths should be covered.
 
 ## Commit & Pull Request Guidelines
 

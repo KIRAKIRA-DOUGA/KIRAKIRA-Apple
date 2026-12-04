@@ -31,7 +31,7 @@ struct SettingsSecurityView: View {
                             VStack(alignment: .leading) {
                                 Text(.password)
                                     .font(.headline)
-                                Text(verbatim: "最后更改：XXX")
+                                Text(.settingsSecurityPasswordLastChangedSample)
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }

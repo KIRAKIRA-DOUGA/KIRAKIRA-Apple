@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct TimeIntervalFormatStyle: FormatStyle {
+nonisolated struct TimeIntervalFormatStyle: FormatStyle {
     func format(_ value: TimeInterval) -> String {
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = [.minute, .second]

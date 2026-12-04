@@ -2,15 +2,24 @@ import AVFoundation
 
 @MainActor
 final class VideoPlaybackHistoryController {
+    private let historyManager: BrowsingHistoryManager
+    private let session: AuthSession
+    private var playbackSession: SessionSnapshot?
     private weak var player: AVPlayer?
     private var timeObserver: Any?
     private var videoID: Int?
     private var lastRecordedPosition: TimeInterval = 0
     private var recordTask: Task<Void, Never>?
 
+    init(historyManager: BrowsingHistoryManager, session: AuthSession) {
+        self.historyManager = historyManager
+        self.session = session
+    }
+
     func attach(to player: AVPlayer, videoID: Int, resumeAt position: TimeInterval?) {
         stop()
 
+        playbackSession = session.snapshot
         self.player = player
         self.videoID = videoID
         lastRecordedPosition = position ?? 0
@@ -53,6 +62,7 @@ final class VideoPlaybackHistoryController {
         timeObserver = nil
         player = nil
         videoID = nil
+        playbackSession = nil
     }
 
     private func timeDidChange(_ position: TimeInterval) {
@@ -67,11 +77,13 @@ final class VideoPlaybackHistoryController {
     }
 
     private func enqueueRecord(videoID: Int, position: TimeInterval) {
+        guard let snapshot = playbackSession, snapshot.id == session.snapshot.id else { return }
         let previousTask = recordTask
+        let historyManager = historyManager
         recordTask = Task {
             await previousTask?.value
             guard !Task.isCancelled else { return }
-            await BrowsingHistoryManager.shared.record(videoID: videoID, position: position)
+            await historyManager.record(videoID: videoID, position: position, session: snapshot)
         }
     }
 }

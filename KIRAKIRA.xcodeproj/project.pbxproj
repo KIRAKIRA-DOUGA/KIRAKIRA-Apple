@@ -8,9 +8,20 @@
 
 /* Begin PBXBuildFile section */
 		456EE4462ED24F720040A84A /* VariableBlur in Frameworks */ = {isa = PBXBuildFile; productRef = 456EE4452ED24F720040A84A /* VariableBlur */; };
+		8D6AD8F93093260D004033C4 /* Alamofire in Frameworks */ = {isa = PBXBuildFile; productRef = 8D6AD8F83093260D004033C4 /* Alamofire */; };
 		8DFD93542EDC997400F18746 /* Flow in Frameworks */ = {isa = PBXBuildFile; productRef = 8DFD93532EDC997400F18746 /* Flow */; };
 		8DFD93612EDC9D1000F18746 /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = 8DFD93602EDC9D1000F18746 /* Kingfisher */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C0DE00000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 456EE3FB2ED24D6B0040A84A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 456EE4022ED24D6B0040A84A;
+			remoteInfo = KIRAKIRA;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		4567B2272EDABEDC00235173 /* .swift-format */ = {isa = PBXFileReference; lastKnownFileType = text; path = ".swift-format"; sourceTree = "<group>"; };
@@ -18,12 +29,18 @@
 		4567B22B2EDAC53C00235173 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
 		4567B22C2EDAC53C00235173 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		456EE4032ED24D6B0040A84A /* KIRAKIRA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KIRAKIRA.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0DE00000000000000000002 /* KIRAKIRATests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KIRAKIRATests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		456EE4052ED24D6B0040A84A /* KIRAKIRA */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = KIRAKIRA;
+			sourceTree = "<group>";
+		};
+		C0DE00000000000000000003 /* KIRAKIRATests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = KIRAKIRATests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -34,8 +51,16 @@
 			buildActionMask = 2147483647;
 			files = (
 				8DFD93612EDC9D1000F18746 /* Kingfisher in Frameworks */,
+				8D6AD8F93093260D004033C4 /* Alamofire in Frameworks */,
 				8DFD93542EDC997400F18746 /* Flow in Frameworks */,
 				456EE4462ED24F720040A84A /* VariableBlur in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -50,6 +75,7 @@
 				4567B2292EDAC52C00235173 /* .gitignore */,
 				4567B2272EDABEDC00235173 /* .swift-format */,
 				456EE4052ED24D6B0040A84A /* KIRAKIRA */,
+				C0DE00000000000000000003 /* KIRAKIRATests */,
 				456EE4042ED24D6B0040A84A /* Products */,
 			);
 			sourceTree = "<group>";
@@ -58,6 +84,7 @@
 			isa = PBXGroup;
 			children = (
 				456EE4032ED24D6B0040A84A /* KIRAKIRA.app */,
+				C0DE00000000000000000002 /* KIRAKIRATests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -85,10 +112,34 @@
 				456EE4452ED24F720040A84A /* VariableBlur */,
 				8DFD93532EDC997400F18746 /* Flow */,
 				8DFD93602EDC9D1000F18746 /* Kingfisher */,
+				8D6AD8F83093260D004033C4 /* Alamofire */,
 			);
 			productName = KIRAKIRA;
 			productReference = 456EE4032ED24D6B0040A84A /* KIRAKIRA.app */;
 			productType = "com.apple.product-type.application";
+		};
+		C0DE00000000000000000005 /* KIRAKIRATests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE00000000000000000006 /* Build configuration list for PBXNativeTarget "KIRAKIRATests" */;
+			buildPhases = (
+				C0DE00000000000000000007 /* Sources */,
+				C0DE00000000000000000004 /* Frameworks */,
+				C0DE00000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0DE00000000000000000009 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C0DE00000000000000000003 /* KIRAKIRATests */,
+			);
+			name = KIRAKIRATests;
+			packageProductDependencies = (
+			);
+			productName = KIRAKIRATests;
+			productReference = C0DE00000000000000000002 /* KIRAKIRATests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -122,6 +173,7 @@
 				456EE4442ED24F720040A84A /* XCRemoteSwiftPackageReference "VariableBlur" */,
 				8DFD93522EDC997400F18746 /* XCRemoteSwiftPackageReference "SwiftUI-Flow" */,
 				8DFD935F2EDC9D1000F18746 /* XCRemoteSwiftPackageReference "Kingfisher" */,
+				8D6AD8F73093260D004033C4 /* XCRemoteSwiftPackageReference "Alamofire" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 456EE4042ED24D6B0040A84A /* Products */;
@@ -129,12 +181,20 @@
 			projectRoot = "";
 			targets = (
 				456EE4022ED24D6B0040A84A /* KIRAKIRA */,
+				C0DE00000000000000000005 /* KIRAKIRATests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		456EE4012ED24D6B0040A84A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -151,7 +211,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0DE00000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C0DE00000000000000000009 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 456EE4022ED24D6B0040A84A /* KIRAKIRA */;
+			targetProxy = C0DE00000000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		456EE40C2ED24D6C0040A84A /* Debug */ = {
@@ -288,7 +363,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 44F35H7N76;
+				DEVELOPMENT_TEAM = 4WG9P84KNJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = KIRAKIRA;
@@ -301,6 +376,7 @@
 				INFOPLIST_KEY_UIStatusBarHidden = NO;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 27.2;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -330,7 +406,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 44F35H7N76;
+				DEVELOPMENT_TEAM = 4WG9P84KNJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = KIRAKIRA;
@@ -343,6 +419,7 @@
 				INFOPLIST_KEY_UIStatusBarHidden = NO;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 27.2;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -361,6 +438,50 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2,6";
+			};
+			name = Release;
+		};
+		C0DE0000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4WG9P84KNJ;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				PRODUCT_BUNDLE_IDENTIFIER = moe.kirakira.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2,6";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/KIRAKIRA.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/KIRAKIRA";
+			};
+			name = Debug;
+		};
+		C0DE0000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4WG9P84KNJ;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				PRODUCT_BUNDLE_IDENTIFIER = moe.kirakira.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2,6";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/KIRAKIRA.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/KIRAKIRA";
 			};
 			name = Release;
 		};
@@ -385,6 +506,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		C0DE00000000000000000006 /* Build configuration list for PBXNativeTarget "KIRAKIRATests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE0000000000000000000A /* Debug */,
+				C0DE0000000000000000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -394,6 +524,14 @@
 			requirement = {
 				branch = main;
 				kind = branch;
+			};
+		};
+		8D6AD8F73093260D004033C4 /* XCRemoteSwiftPackageReference "Alamofire" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Alamofire/Alamofire";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.12.2;
 			};
 		};
 		8DFD93522EDC997400F18746 /* XCRemoteSwiftPackageReference "SwiftUI-Flow" */ = {
@@ -419,6 +557,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 456EE4442ED24F720040A84A /* XCRemoteSwiftPackageReference "VariableBlur" */;
 			productName = VariableBlur;
+		};
+		8D6AD8F83093260D004033C4 /* Alamofire */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8D6AD8F73093260D004033C4 /* XCRemoteSwiftPackageReference "Alamofire" */;
+			productName = Alamofire;
 		};
 		8DFD93532EDC997400F18746 /* Flow */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -1,120 +1,225 @@
+import Alamofire
 import Foundation
 
-enum Endpoint {
-    case getVideo(id: Int)
-    case getHomeVideos
-    case getVideoComments(id: Int)
-    case getVideoDanmaku(id: Int)
-    case login
-    case register
-    case logout
-    case getSelfInfo
-    case getUserInfo(uid: Int)
-    case getUserVideos(uid: Int)
-    case getFollowStats(uid: Int)
-    case getFollowingList(uid: Int, page: Int, pageSize: Int)
-    case getFollowerList(uid: Int, page: Int, pageSize: Int)
-    case followUser
-    case unfollowUser
-    case blockUser
-    case unblockUser
-    case hideUser
-    case showUser
-    case getBrowsingHistory(videoTitle: String?)
-    case updateBrowsingHistory
-    case checkTwoFactor(email: String)
-    case checkEmailExists(email: String)
-    case checkUsername(username: String)
-    case checkInvitationCode
-    case sendEmailVerificationCode
+nonisolated struct Endpoint<Response: Decodable & Sendable>: Sendable {
+    let method: HTTPMethod
+    let path: String
+    private let encodeParameters: @Sendable (URLRequest, JSONParameterEncoder) throws -> URLRequest
 
-    var baseURL: String { "https://rosales.kirakira.moe" }
+    private static var queryEncoder: URLEncodedFormParameterEncoder {
+        URLEncodedFormParameterEncoder(destination: .queryString)
+    }
 
-    var path: String {
-        switch self {
-        case .getVideo(let id):
-            return "/video?videoId=\(id)"
-        case .getHomeVideos:
-            return "/video/home"
-        case .getVideoComments(let id):
-            return "/video/comment?videoId=\(id)"
-        case .getVideoDanmaku(let id):
-            return "/video/danmaku?videoId=\(id)"
-        case .login:
-            return "/user/login"
-        case .register:
-            return "/user/registering"
-        case .logout:
-            return "/user/logout"
-        case .getSelfInfo:
-            return "/user/self"
-        case .getUserInfo(let uid):
-            return "/user/info?uid=\(uid)"
-        case .getUserVideos(let uid):
-            return "/video/user?uid=\(uid)"
-        case .getFollowStats(let uid):
-            return "/feed/stats?targetUid=\(uid)"
-        case .getFollowingList(let uid, let page, let pageSize):
-            return "/feed/following/list?targetUid=\(uid)&page=\(page)&pageSize=\(pageSize)"
-        case .getFollowerList(let uid, let page, let pageSize):
-            return "/feed/follower/list?targetUid=\(uid)&page=\(page)&pageSize=\(pageSize)"
-        case .followUser:
-            return "/feed/following"
-        case .unfollowUser:
-            return "/feed/unfollowing"
-        case .blockUser:
-            return "/block/user"
-        case .unblockUser:
-            return "/block/delete/user"
-        case .hideUser:
-            return "/block/hideuser"
-        case .showUser:
-            return "/block/delete/hideuser"
-        case .getBrowsingHistory(let videoTitle):
-            guard let videoTitle, !videoTitle.isEmpty else { return "/history/filter" }
-            return "/history/filter?videoTitle=\(videoTitle.urlQueryEncoded)"
-        case .updateBrowsingHistory:
-            return "/history/merge"
-        case .checkTwoFactor(let email):
-            return "/user/checkUserHave2FAByEmail?email=\(email.urlQueryEncoded)"
-        case .checkEmailExists(let email):
-            return "/user/existsCheck?email=\(email.urlQueryEncoded)"
-        case .checkUsername(let username):
-            return "/user/checkUsername?username=\(username.urlQueryEncoded)"
-        case .checkInvitationCode:
-            return "/user/checkInvitationCode"
-        case .sendEmailVerificationCode:
-            return "/user/sendGeneralEmailVerificationCode"
+    private init(
+        method: HTTPMethod,
+        path: String,
+        encodeParameters: @escaping @Sendable (URLRequest, JSONParameterEncoder) throws -> URLRequest = { request, _ in
+            request
+        }
+    ) {
+        self.method = method
+        self.path = path
+        self.encodeParameters = encodeParameters
+    }
+
+    static func get(_ path: String) -> Self {
+        Self(method: .get, path: path)
+    }
+
+    static func get<Query: Encodable & Sendable>(_ path: String, query: Query) -> Self {
+        Self(method: .get, path: path) { request, _ in
+            try Self.queryEncoder.encode(query, into: request)
         }
     }
 
-    var method: HTTPMethod {
-        switch self {
-        case .getVideo, .getHomeVideos, .getVideoComments, .getVideoDanmaku, .getUserInfo, .getUserVideos,
-            .logout, .getFollowStats, .getFollowingList, .getFollowerList, .getBrowsingHistory,
-            .checkTwoFactor, .checkEmailExists, .checkUsername:
-            return .get
-        case .login, .register, .getSelfInfo, .followUser, .unfollowUser, .blockUser, .hideUser,
-            .updateBrowsingHistory, .checkInvitationCode, .sendEmailVerificationCode:
-            return .post
-        case .unblockUser, .showUser:
-            return .delete
+    static func post(_ path: String) -> Self {
+        Self(method: .post, path: path)
+    }
+
+    static func post<Body: Encodable & Sendable>(_ path: String, body: Body) -> Self {
+        Self(method: .post, path: path) { request, bodyEncoder in
+            try bodyEncoder.encode(body, into: request)
         }
     }
 
-    enum HTTPMethod: String {
-        case get
-        case post
-        case delete
+    static func delete<Body: Encodable & Sendable>(_ path: String, body: Body) -> Self {
+        Self(method: .delete, path: path) { request, bodyEncoder in
+            try bodyEncoder.encode(body, into: request)
+        }
     }
 
-    var url: URL? {
-        URL(string: baseURL + path)
+    func makeURLRequest(baseURL: String, bodyEncoder: JSONParameterEncoder = .default) throws -> URLRequest {
+        guard let url = URL(string: baseURL),
+            url.scheme == "https" || url.scheme == "http",
+            url.host != nil
+        else {
+            throw APIError.invalidURL
+        }
+        var request = URLRequest(url: url.appending(path: path))
+        request.method = method
+        return try encodeParameters(request, bodyEncoder)
     }
 }
 
-private extension String {
-    var urlQueryEncoded: String {
-        addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? self
+// MARK: - Video
+
+extension Endpoint where Response == GetVideoByKvidResponseDTO {
+    static func getVideo(id: Int) -> Self {
+        .get("/video", query: ["videoId": String(id)])
+    }
+}
+
+extension Endpoint where Response == ThumbVideoResponseDTO {
+    static var getHomeVideos: Self {
+        .get("/video/home")
+    }
+}
+
+extension Endpoint where Response == VideoRequestCommentDTO {
+    static func getVideoComments(id: Int) -> Self {
+        .get("/video/comment", query: ["videoId": String(id)])
+    }
+}
+
+extension Endpoint where Response == DanmakuResponseDTO {
+    static func getVideoDanmaku(id: Int) -> Self {
+        .get("/video/danmaku", query: ["videoId": String(id)])
+    }
+}
+
+extension Endpoint where Response == GetUserVideosResponseDTO {
+    static func getUserVideos(uid: Int) -> Self {
+        .get("/video/user", query: ["uid": String(uid)])
+    }
+}
+
+// MARK: - Auth & Account
+
+extension Endpoint where Response == UserLoginResponseDTO {
+    static func login(_ body: UserLoginRequestDTO) -> Self {
+        .post("/user/login", body: body)
+    }
+}
+
+extension Endpoint where Response == UserRegistrationResponseDTO {
+    static func register(_ body: UserRegistrationRequestDTO) -> Self {
+        .post("/user/registering", body: body)
+    }
+}
+
+extension Endpoint where Response == Empty {
+    static var logout: Self {
+        .get("/user/logout")
+    }
+}
+
+extension Endpoint where Response == SelfUserInfoResponseDTO {
+    static func getSelfInfo(_ body: SelfUserInfoRequestDTO) -> Self {
+        .post("/user/self", body: body)
+    }
+}
+
+extension Endpoint where Response == GetPublicUserResponseDTO {
+    static func getUserInfo(uid: Int) -> Self {
+        .get("/user/info", query: ["uid": String(uid)])
+    }
+}
+
+extension Endpoint where Response == CheckTwoFactorResponseDTO {
+    static func checkTwoFactor(email: String) -> Self {
+        .get("/user/checkUserHave2FAByEmail", query: ["email": email])
+    }
+}
+
+extension Endpoint where Response == EmailExistsResponseDTO {
+    static func checkEmailExists(email: String) -> Self {
+        .get("/user/existsCheck", query: ["email": email])
+    }
+}
+
+extension Endpoint where Response == UsernameResponseDTO {
+    static func checkUsername(username: String) -> Self {
+        .get("/user/checkUsername", query: ["username": username])
+    }
+}
+
+extension Endpoint where Response == InvitationCodeResponseDTO {
+    static func checkInvitationCode(_ body: InvitationCodeRequestDTO) -> Self {
+        .post("/user/checkInvitationCode", body: body)
+    }
+}
+
+extension Endpoint where Response == SendEmailVerificationCodeResponseDTO {
+    static func sendEmailVerificationCode(_ body: SendEmailVerificationCodeRequestDTO) -> Self {
+        .post("/user/sendGeneralEmailVerificationCode", body: body)
+    }
+}
+
+// MARK: - Feed & Follow
+
+extension Endpoint where Response == FollowStatsResponseDTO {
+    static func getFollowStats(uid: Int) -> Self {
+        .get("/feed/stats", query: ["targetUid": String(uid)])
+    }
+}
+
+extension Endpoint where Response == GetFollowListResponseDTO {
+    static func getFollowingList(uid: Int, page: Int, pageSize: Int) -> Self {
+        .get(
+            "/feed/following/list",
+            query: ["targetUid": String(uid), "page": String(page), "pageSize": String(pageSize)]
+        )
+    }
+
+    static func getFollowerList(uid: Int, page: Int, pageSize: Int) -> Self {
+        .get(
+            "/feed/follower/list",
+            query: ["targetUid": String(uid), "page": String(page), "pageSize": String(pageSize)]
+        )
+    }
+}
+
+// MARK: - Relationships
+
+extension Endpoint where Response == UserActionResponseDTO {
+    static func followUser(_ body: FollowUserRequestDTO) -> Self {
+        .post("/feed/following", body: body)
+    }
+
+    static func unfollowUser(_ body: UnfollowUserRequestDTO) -> Self {
+        .post("/feed/unfollowing", body: body)
+    }
+
+    static func blockUser(_ body: BlockUserRequestDTO) -> Self {
+        .post("/block/user", body: body)
+    }
+
+    static func unblockUser(_ body: BlockUserRequestDTO) -> Self {
+        .delete("/block/delete/user", body: body)
+    }
+
+    static func hideUser(_ body: HideUserRequestDTO) -> Self {
+        .post("/block/hideuser", body: body)
+    }
+
+    static func showUser(_ body: HideUserRequestDTO) -> Self {
+        .delete("/block/delete/hideuser", body: body)
+    }
+}
+
+// MARK: - History
+
+extension Endpoint where Response == GetBrowsingHistoryResponseDTO {
+    static func getBrowsingHistory(videoTitle: String?) -> Self {
+        guard let videoTitle, !videoTitle.isEmpty else {
+            return .get("/history/filter")
+        }
+        return .get("/history/filter", query: ["videoTitle": videoTitle])
+    }
+}
+
+extension Endpoint where Response == UpdateBrowsingHistoryResponseDTO {
+    static func updateBrowsingHistory(_ body: UpdateBrowsingHistoryRequestDTO) -> Self {
+        .post("/history/merge", body: body)
     }
 }
