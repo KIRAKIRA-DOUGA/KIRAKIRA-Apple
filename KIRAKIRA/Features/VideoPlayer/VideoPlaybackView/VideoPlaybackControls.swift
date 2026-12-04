@@ -159,8 +159,7 @@ struct VideoPlaybackControls: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .disabled(!model.canSeek)
             }
-            .frame(height: 64)
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             Button(action: toggleFullscreen) {
                 Label("Exit fullscreen", systemImage: "arrow.down.right.and.arrow.up.left")

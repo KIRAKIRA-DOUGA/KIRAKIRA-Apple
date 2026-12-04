@@ -39,7 +39,7 @@ struct VideoPlaybackView: View {
             .toolbarColorScheme(.dark, for: .statusBar)
             .navigationTransition(.zoom(sourceID: "playbackview", in: namespace))
             .modifier(
-                VideoPlaybackGeometryObserver { isCompactLandscape in
+                VideoPlaybackGeometryObserver { _, isCompactLandscape in
                     guard isFullscreen else { return }
                     updateFullscreenLayout(isCompactLandscape: isCompactLandscape)
                 })

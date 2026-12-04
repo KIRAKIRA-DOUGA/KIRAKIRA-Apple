@@ -3,7 +3,7 @@ import SwiftUI
 struct VideoPlaybackGeometryObserver: ViewModifier {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var isLandscape: Bool?
-    let onChange: (Bool) -> Void
+    let onChange: (_ isLandscape: Bool, _ isCompactLandscape: Bool) -> Void
 
     func body(content: Content) -> some View {
         content.onGeometryChange(for: Bool?.self) { geometry in
@@ -21,6 +21,6 @@ struct VideoPlaybackGeometryObserver: ViewModifier {
 
     private func reportLayout() {
         guard let isLandscape else { return }
-        onChange(isLandscape && verticalSizeClass == .compact)
+        onChange(isLandscape, isLandscape && verticalSizeClass == .compact)
     }
 }
