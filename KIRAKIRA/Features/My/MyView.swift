@@ -64,7 +64,7 @@ struct MyView: View {
                         }
 
                         NavigationLink {
-                            MyHistoryView()
+                            MyHistoryView(animationNamespace: animationNamespace)
                         } label: {
                             Label(.userHistory, systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90")
                         }

@@ -89,7 +89,7 @@ struct MainView: View {
                     value: MainTab.myHistory
                 ) {
                     NavigationStack {
-                        MyHistoryView()
+                        MyHistoryView(animationNamespace: animationNamespace)
                     }
                 }
                 .customizationID(MainTab.myHistory.customizationID)

@@ -1,12 +1,25 @@
 import SwiftUI
 
 struct MyHistoryView: View {
+    let animationNamespace: Namespace.ID
+
+    @Environment(\.calendar) private var calendar
     @Environment(\.openVideo) private var openVideo
     @Environment(\.presentLogin) private var presentLogin
     @Environment(AppServices.self) private var services
+
+    @State private var searchText = ""
+
     private var authManager: AuthManager { services.auth }
     private var historyManager: BrowsingHistoryManager { services.history }
-    @State private var searchText = ""
+
+    private var isSearching: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var separatorLeadingInset: CGFloat {
+        HistoryVideoItemView.thumbnailWidth + HistoryVideoItemView.contentSpacing
+    }
 
     var body: some View {
         Group {
@@ -14,16 +27,16 @@ struct MyHistoryView: View {
                 loginUnavailableView
             } else {
                 historyContent
+                    .searchable(text: $searchText, prompt: Text(.search))
+                    .refreshable {
+                        await historyManager.fetch()
+                    }
             }
         }
         .navigationTitle(.userHistory)
         #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
-        .searchable(text: $searchText, prompt: Text(.search))
-        .refreshable {
-            await historyManager.fetch()
-        }
         .task(id: authManager.session.snapshot.id) {
             await historyManager.fetch()
         }
@@ -35,10 +48,15 @@ struct MyHistoryView: View {
         case .idle, .loading(previous: nil):
             LoadingView()
         case .success(let items), .loading(previous: .some(let items)):
-            if filtered(items).isEmpty {
-                emptyHistoryView(isSearching: !searchText.isEmpty)
+            let sections = HistoryDaySection.sections(
+                from: items,
+                matching: searchText,
+                calendar: calendar
+            )
+            if sections.isEmpty {
+                emptyHistoryView(isSearching: isSearching)
             } else {
-                historyList(items: filtered(items))
+                historyList(sections: sections)
             }
         case .empty:
             emptyHistoryView(isSearching: false)
@@ -53,149 +71,62 @@ struct MyHistoryView: View {
         } description: {
             Text(.historyLoginPrompt)
         } actions: {
-            Button(.logIn) {
-                presentLogin()
-            }
-            .buttonStyle(.borderedProminent)
+            Button(.logIn, action: openLogin)
+                .buttonStyle(.borderedProminent)
         }
     }
 
     private func emptyHistoryView(isSearching: Bool) -> some View {
-        ContentUnavailableView {
-            Label(
-                isSearching
-                    ? String(localized: .historyNoSearchResults)
-                    : String(localized: .historyEmpty),
-                systemImage: isSearching ? "magnifyingglass" : "clock"
-            )
+        let title: LocalizedStringResource = isSearching ? .historyNoSearchResults : .historyEmpty
+        let description: LocalizedStringResource = isSearching ? .historyTryOtherKeywords : .historyEmptyDescription
+
+        return ContentUnavailableView {
+            Label(title, systemImage: isSearching ? "magnifyingglass" : "clock")
         } description: {
-            Text(
-                isSearching
-                    ? String(localized: .historyTryOtherKeywords)
-                    : String(localized: .historyEmptyDescription)
-            )
+            Text(description)
         }
     }
 
-    private func historyList(items: [BrowsingHistoryItem]) -> some View {
+    private func historyList(sections: [HistoryDaySection]) -> some View {
         List {
-            ForEach(groupedByDay(items)) { section in
+            ForEach(sections) { section in
                 Section {
                     ForEach(section.items) { item in
                         Button {
                             play(item)
                         } label: {
-                            HistoryVideoRow(item: item)
-                                .contentShape(Rectangle())
+                            HistoryVideoItemView(item: item)
+                                .matchedTransitionSource(
+                                    id: AnimationTransitionSource.video(item.videoId),
+                                    in: animationNamespace
+                                )
                         }
                         .buttonStyle(.plain)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in
+                            separatorLeadingInset
+                        }
                     }
                 } header: {
-                    Text(section.date, format: .dateTime.year().month().day())
+                    Text(section.date, format: .smartDate)
                 }
             }
         }
         .listStyle(.plain)
     }
 
-    private func filtered(_ items: [BrowsingHistoryItem]) -> [BrowsingHistoryItem] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return items }
-        return items.filter {
-            $0.title.localizedCaseInsensitiveContains(query)
-                || ($0.uploader?.localizedCaseInsensitiveContains(query) == true)
-        }
-    }
-
-    private func groupedByDay(_ items: [BrowsingHistoryItem]) -> [HistoryDaySection] {
-        let calendar = Calendar.current
-        let grouped = Dictionary(grouping: items) {
-            calendar.startOfDay(for: $0.lastUpdateDateTime)
-        }
-        return
-            grouped
-            .map { HistoryDaySection(date: $0.key, items: $0.value) }
-            .sorted { $0.date > $1.date }
+    private func openLogin() {
+        presentLogin()
     }
 
     private func play(_ item: BrowsingHistoryItem) {
-        openVideo(videoId: item.videoId)
-    }
-}
-
-private struct HistoryDaySection: Identifiable {
-    let date: Date
-    let items: [BrowsingHistoryItem]
-
-    var id: Date { date }
-}
-
-private struct HistoryVideoRow: View {
-    let item: BrowsingHistoryItem
-
-    var body: some View {
-        HStack(spacing: 12) {
-            thumbnail
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(item.title)
-                    .font(.headline)
-                    .lineLimit(2)
-
-                if let uploader = item.uploader, !uploader.isEmpty {
-                    Text(verbatim: "@\(uploader)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                HStack(spacing: 12) {
-                    Label {
-                        Text(item.lastUpdateDateTime, format: .smart)
-                    } icon: {
-                        Image(systemName: "clock.arrow.circlepath")
-                    }
-
-                    if let position = item.playbackPosition,
-                        let duration = item.duration
-                    {
-                        Label {
-                            Text(
-                                verbatim: "\(position.formatted(.timeInterval)) / \(duration.formatted(.timeInterval))")
-                        } icon: {
-                            Image(systemName: "play.fill")
-                        }
-                    }
-                }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    private var thumbnail: some View {
-        CFImageView(imageId: item.image)
-            .frame(width: 128, height: 72)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(alignment: .bottomLeading) {
-                if let progress = item.playbackProgress {
-                    GeometryReader { geometry in
-                        Capsule()
-                            .fill(.tint)
-                            .frame(width: geometry.size.width * progress, height: 3)
-                    }
-                    .frame(height: 3)
-                    .padding(.horizontal, 5)
-                    .padding(.bottom, 4)
-                }
-            }
+        openVideo(videoId: item.videoId, transitionSource: .video(item.videoId))
     }
 }
 
 #Preview(traits: .commonPreviewTrait) {
+    @Previewable @Namespace var animationNamespace
+
     NavigationStack {
-        MyHistoryView()
+        MyHistoryView(animationNamespace: animationNamespace)
     }
 }
