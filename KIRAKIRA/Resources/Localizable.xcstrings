@@ -1799,24 +1799,6 @@
         }
       }
     },
-    "SETTINGS_ABOUT_APPLE_DEVICES" : {
-      "comment" : "Displayed below the KIRAKIRA wordmark. The English phrase continues the brand name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "for Apple Devices"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "适用于 Apple 设备"
-          }
-        }
-      }
-    },
     "SETTINGS_APPEARANCE" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -14,7 +14,7 @@ struct SettingsAboutView: View {
                     .frame(width: 150, height: 150)
                     .padding(.bottom)
                 Image("BrandingText")
-                Text(.settingsAboutAppleDevices)
+                Text(verbatim: "for Apple Devices")
                     .fontWeight(.semibold)
             }
             .foregroundStyle(.accent)
