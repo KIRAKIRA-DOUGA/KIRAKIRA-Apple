@@ -171,6 +171,8 @@ struct MainView: View {
                 videoId: presentation.videoId,
                 animationNamespace: animationNamespace
             )
+            // Opening another video from inside the player (e.g. a tag page) starts a fresh player.
+            .id(presentation.videoId)
             .navigationTransition(
                 .zoom(sourceID: presentation.transitionSource, in: animationNamespace)
             )

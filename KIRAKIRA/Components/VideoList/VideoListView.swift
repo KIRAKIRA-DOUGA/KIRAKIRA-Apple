@@ -1,7 +1,13 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Set by the video player, whose content replaces the current video rather than zooming from a list.
+    @Entry var isInsideVideoPlayer = false
+}
+
 struct VideoListView: View {
     @Environment(\.openVideo) private var openVideo
+    @Environment(\.isInsideVideoPlayer) private var isInsideVideoPlayer
     @AppSetting(\.videoDisplayStyle) private var videoDisplayStyle
     let videos: [ThumbVideoItem]
     let animationNamespace: Namespace.ID
@@ -139,6 +145,10 @@ struct VideoListView: View {
     }
 
     private func play(_ video: ThumbVideoItem) {
-        openVideo(videoId: video.videoId, transitionSource: .video(video.videoId))
+        // Inside the player this card is not a source of the cover's zoom, as in `MyHistoryView`.
+        openVideo(
+            videoId: video.videoId,
+            transitionSource: isInsideVideoPlayer ? .none : .video(video.videoId)
+        )
     }
 }

@@ -4166,6 +4166,23 @@
         }
       }
     },
+    "TAG_OPEN_HINT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows videos with this tag."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看带有此标签的视频"
+          }
+        }
+      }
+    },
     "TAG_ORIGINAL_NAME" : {
       "extractionState" : "manual",
       "localizations" : {

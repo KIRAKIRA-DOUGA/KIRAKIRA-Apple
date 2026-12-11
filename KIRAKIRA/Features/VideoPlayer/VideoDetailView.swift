@@ -57,6 +57,7 @@ struct VideoDetailView: View {
     var body: some View {
         NavigationStack {
             videoContent
+                .environment(\.isInsideVideoPlayer, true)
                 .task(id: UserProfileLoadKey(uid: videoId, sessionID: services.auth.session.snapshot.id)) {
                     await loadVideoSession()
                 }
@@ -94,6 +95,7 @@ struct VideoDetailView: View {
                         NavigationStack {
                             tabs(for: video, showsInfoTab: true)
                         }
+                        .environment(\.isInsideVideoPlayer, true)
                         .presentationDetents([.medium, .large])
                     }
                 }

@@ -17,6 +17,9 @@ struct VideoDetailInfoView: View {
                 )
                 metadata
                 VideoDetailActions(videoId: video.videoId, title: video.title, reactions: $reactions)
+                if !video.tags.isEmpty {
+                    VideoTagsView(tags: video.tags)
+                }
                 tags
             }
             .padding()
