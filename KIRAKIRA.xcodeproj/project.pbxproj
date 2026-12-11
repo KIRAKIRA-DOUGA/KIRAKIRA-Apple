@@ -29,13 +29,26 @@
 		4567B22B2EDAC53C00235173 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
 		4567B22C2EDAC53C00235173 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		456EE4032ED24D6B0040A84A /* KIRAKIRA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KIRAKIRA.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		C0DE00000000000000000002 /* KIRAKIRATests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KIRAKIRATests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A17A0000000000000000000C /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Signing.xcconfig; path = Config/Signing.xcconfig; sourceTree = "<group>"; };
+		C0DE00000000000000000002 /* KIRAKIRATests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KIRAKIRATests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A17A0000000000000000000D /* Exceptions for "KIRAKIRA" folder in "KIRAKIRA" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 456EE4022ED24D6B0040A84A /* KIRAKIRA */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		456EE4052ED24D6B0040A84A /* KIRAKIRA */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A17A0000000000000000000D /* Exceptions for "KIRAKIRA" folder in "KIRAKIRA" target */,
+			);
 			path = KIRAKIRA;
 			sourceTree = "<group>";
 		};
@@ -367,6 +380,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = KIRAKIRA/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = KIRAKIRA;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将图片保存到系统相册。";
@@ -409,6 +423,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = KIRAKIRA/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = KIRAKIRA;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将图片保存到系统相册。";
