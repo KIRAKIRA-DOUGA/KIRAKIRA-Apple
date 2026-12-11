@@ -107,7 +107,7 @@ struct UserView: View {
                     .refreshable {
                         await load(uid: uid)
                     }
-                    .toolbar { toolbarContent(profile: profile) }
+                    .toolbar { toolbarContent(profile: profile, uid: uid) }
                     .ignoresSafeArea(edges: .top)
                     .scrollEdgeEffectHidden(isBannerVisible, for: .top)
             case .empty:
@@ -322,7 +322,7 @@ struct UserView: View {
     }
 
     @ToolbarContentBuilder
-    private func toolbarContent(profile: PublicUserProfile) -> some ToolbarContent {
+    private func toolbarContent(profile: PublicUserProfile, uid: Int) -> some ToolbarContent {
         if !isUsernameVisible {
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 0) {
@@ -337,48 +337,59 @@ struct UserView: View {
             }
         }
 
-        if !viewModel.isSelf {
-            ToolbarItem {
-                Menu {
-                    Button {
-                        requireAuthentication {
-                            if viewModel.isHidden {
-                                Task { await toggleHidden() }
-                            } else {
-                                isShowingHideConfirmation = true
-                            }
-                        }
-                    } label: {
-                        Label(
-                            viewModel.isHidden
-                                ? String(localized: .userUnhide)
-                                : String(localized: .userHide),
-                            systemImage: viewModel.isHidden ? "eye" : "eye.slash"
-                        )
-                    }
-
-                    Button(role: viewModel.isBlocked ? nil : .destructive) {
-                        requireAuthentication {
-                            if viewModel.isBlocked {
-                                Task { await toggleBlock() }
-                            } else {
-                                isShowingBlockConfirmation = true
-                            }
-                        }
-                    } label: {
-                        Label(
-                            viewModel.isBlocked
-                                ? String(localized: .userUnblock)
-                                : String(localized: .userBlock),
-                            systemImage: viewModel.isBlocked ? "person.crop.circle.badge.checkmark" : "nosign"
-                        )
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
+        ToolbarItem {
+            Menu {
+                ShareLink(item: ShareURL.profile(uid: uid), preview: SharePreview(profile.displayName)) {
+                    Label(.share, systemImage: "square.and.arrow.up")
                 }
-                .disabled(viewModel.isRelationshipLoading)
+
+                if !viewModel.isSelf {
+                    Divider()
+                    relationshipActions
+                }
+            } label: {
+                Image(systemName: "ellipsis")
             }
         }
+    }
+
+    private var relationshipActions: some View {
+        Group {
+            Button(role: viewModel.isHidden ? nil : .destructive) {
+                requireAuthentication {
+                    if viewModel.isHidden {
+                        Task { await toggleHidden() }
+                    } else {
+                        isShowingHideConfirmation = true
+                    }
+                }
+            } label: {
+                Label(
+                    viewModel.isHidden
+                        ? String(localized: .userUnhide)
+                        : String(localized: .userHide),
+                    systemImage: viewModel.isHidden ? "eye" : "eye.slash"
+                )
+            }
+
+            Button(role: viewModel.isBlocked ? nil : .destructive) {
+                requireAuthentication {
+                    if viewModel.isBlocked {
+                        Task { await toggleBlock() }
+                    } else {
+                        isShowingBlockConfirmation = true
+                    }
+                }
+            } label: {
+                Label(
+                    viewModel.isBlocked
+                        ? String(localized: .userUnblock)
+                        : String(localized: .userBlock),
+                    systemImage: viewModel.isBlocked ? "person.crop.circle.badge.checkmark" : "nosign"
+                )
+            }
+        }
+        .disabled(viewModel.isRelationshipLoading)
     }
 
     private func blockedContent(uid: Int) -> some View {

@@ -16,7 +16,7 @@ struct VideoDetailInfoView: View {
                     onShowLogin: onShowLogin
                 )
                 metadata
-                VideoDetailActions(reactions: $reactions)
+                VideoDetailActions(videoId: video.videoId, title: video.title, reactions: $reactions)
                 tags
             }
             .padding()

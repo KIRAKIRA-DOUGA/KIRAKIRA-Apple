@@ -17,6 +17,8 @@ struct VideoDetailActions: View {
         }
     }
 
+    let videoId: Int
+    let title: String
     @Binding var reactions: Reactions
 
     var body: some View {
@@ -68,7 +70,7 @@ struct VideoDetailActions: View {
                             .frame(width: 20, height: 20)
                     }
 
-                    Button(action: {}) {
+                    ShareLink(item: ShareURL.video(id: videoId), preview: SharePreview(title)) {
                         Label(.share, systemImage: "square.and.arrow.up")
                             .frame(width: 20, height: 20)
                     }
