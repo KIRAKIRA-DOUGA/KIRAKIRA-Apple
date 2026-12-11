@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DanmakuView: View {
+    @Environment(AppServices.self) private var services
     let videoId: Int
     let danmakuViewModel: DanmakuViewModel
 
@@ -28,7 +29,7 @@ struct DanmakuView: View {
         .animation(.easeInOut(duration: 0.25), value: danmakuViewModel.state)
         .listStyle(.plain)
         .refreshable {
-            await danmakuViewModel.fetch(of: videoId)
+            await danmakuViewModel.fetch(of: videoId, apiService: services.apiService, session: services.auth.session)
         }
     }
 }

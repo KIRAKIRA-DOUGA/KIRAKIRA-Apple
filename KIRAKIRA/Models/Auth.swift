@@ -1,13 +1,13 @@
 import Foundation
 
-struct UserLoginRequestDTO: Codable {
+nonisolated struct UserLoginRequestDTO: Codable {
     let email: String
     let passwordHash: String  // SHA256
     let clientOtp: String?
     let verificationCode: String?
 }
 
-struct UserLoginResponseDTO: Codable {
+nonisolated struct UserLoginResponseDTO: Codable {
     let success: Bool
     let email: String?
     let token: String?
@@ -28,14 +28,14 @@ enum AuthenticatorType: String, Codable {
     case email, totp, none
 }
 
-struct CheckTwoFactorResponseDTO: Codable {
+nonisolated struct CheckTwoFactorResponseDTO: Codable {
     let success: Bool
     let have2FA: Bool
     let type: AuthenticatorType?
     let message: String?
 }
 
-struct UserRegistrationRequestDTO: Codable {
+nonisolated struct UserRegistrationRequestDTO: Codable {
     let email: String
     let verificationCode: String
     let passwordHash: String
@@ -44,7 +44,7 @@ struct UserRegistrationRequestDTO: Codable {
     let userNickname: String?
 }
 
-struct UserRegistrationResponseDTO: Codable {
+nonisolated struct UserRegistrationResponseDTO: Codable {
     let success: Bool
     let token: String?
     let uid: Int?
@@ -58,14 +58,14 @@ struct UserRegistrationResponseDTO: Codable {
     }
 }
 
-struct SendEmailVerificationCodeRequestDTO: Codable {
+nonisolated struct SendEmailVerificationCodeRequestDTO: Codable {
     let email: String
     let clientLanguage: String
     let mailTemplate: String
     let exclusiveBusinessName: String
 }
 
-struct SendEmailVerificationCodeResponseDTO: Codable {
+nonisolated struct SendEmailVerificationCodeResponseDTO: Codable {
     let success: Bool
     let isCoolingDown: Bool
     let isMaxDailyCreateAttempts: Bool
@@ -73,26 +73,24 @@ struct SendEmailVerificationCodeResponseDTO: Codable {
     let message: String?
 }
 
-struct EmailExistsResponseDTO: Codable {
+nonisolated struct EmailExistsResponseDTO: Codable {
     let success: Bool
     let exists: Bool
     let message: String?
 }
 
-struct InvitationCodeRequestDTO: Codable {
+nonisolated struct InvitationCodeRequestDTO: Codable {
     let invitationCode: String
 }
 
-struct InvitationCodeResponseDTO: Codable {
+nonisolated struct InvitationCodeResponseDTO: Codable {
     let success: Bool
     let isAvailableInvitationCode: Bool
     let message: String?
 }
 
-struct UsernameResponseDTO: Codable {
+nonisolated struct UsernameResponseDTO: Codable {
     let success: Bool
     let isAvailableUsername: Bool
     let message: String?
 }
-
-struct UserLogoutResponseDTO: Codable {}

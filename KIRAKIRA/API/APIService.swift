@@ -1,103 +1,93 @@
+import Alamofire
 import Foundation
-import OSLog
 
-protocol APIServiceProtocol {
-    func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T
-    func request<T: Decodable, U: Encodable>(_ endpoint: Endpoint, body: U?) async throws -> T
-}
+nonisolated final class APIService: APIServiceProtocol, Sendable {
+    private let baseURL: String
+    private let session: Session
+    private let retryPolicy: RetryPolicy?
 
-actor APIService: APIServiceProtocol {
-    static let shared = APIService()
-
-    private let decoder: JSONDecoder
-    private let encoder: JSONEncoder
-
-    private let logger = Logger(subsystem: "moe.kirakira", category: "API")
-
-    private init() {
-        self.decoder = JSONDecoder()
-        self.decoder.dateDecodingStrategy = .millisecondsSince1970
-
-        self.encoder = JSONEncoder()
-        self.encoder.dateEncodingStrategy = .millisecondsSince1970
-    }
-
-    func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
-        return try await performRequest(endpoint, body: nil as String?)
-    }
-
-    func request<T: Decodable, U: Encodable>(_ endpoint: Endpoint, body: U?) async throws -> T {
-        return try await performRequest(endpoint, body: body)
-    }
-
-    func request<T: Decodable, U: Encodable>(
-        _ endpoint: Endpoint,
-        body: U?,
-        authenticatedWith credentials: Credentials
-    ) async throws -> T {
-        return try await performRequest(endpoint, body: body, credentialsOverride: credentials)
-    }
-
-    private func performRequest<T: Decodable, U: Encodable>(
-        _ endpoint: Endpoint,
-        body: U?,
-        credentialsOverride: Credentials? = nil
-    ) async throws -> T {
-        guard let url = await endpoint.url else {
-            logger.error("Invalid URL for endpoint")
-            throw APIError.invalidURL
-        }
-
-        let endpointMethod = await endpoint.method
-        logger.debug("\(endpointMethod.rawValue.uppercased()) \(url.absoluteString)")
-
-        var request = URLRequest(url: url)
-        request.httpMethod = await endpoint.method.rawValue.uppercased()
-
-        // Get credentials from AuthManager
-        let requestCredentials: Credentials?
-        if let credentialsOverride {
-            requestCredentials = credentialsOverride
+    init(
+        baseURL: String = "https://rosales.kirakira.moe",
+        session: Session? = nil,
+        retryPolicy: RetryPolicy? = RetryPolicy(retryLimit: 2, retryableHTTPMethods: [.get])
+    ) {
+        self.baseURL = baseURL
+        self.retryPolicy = retryPolicy
+        if let session {
+            self.session = session
         } else {
-            requestCredentials = await AuthManager.shared.credentials
+            let configuration = URLSessionConfiguration.af.ephemeral
+            configuration.httpShouldSetCookies = false
+            configuration.httpCookieStorage = nil
+            configuration.headers.add(.accept("application/json"))
+            self.session = Session(
+                configuration: configuration,
+                redirectHandler: Redirector.doNotFollow,
+                eventMonitors: [APIEventMonitor()]
+            )
         }
-        if let credentials = requestCredentials {
-            let cookie = await credentials.cookieString
-            request.setValue(cookie, forHTTPHeaderField: "Cookie")
-        }
+    }
 
-        // Set body for POST requests
-        if let body {
-            request.httpBody = try encoder.encode(body)
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        }
+    @discardableResult
+    func request<Response: Decodable & Sendable>(
+        _ endpoint: Endpoint<Response>,
+        credentials: Credentials?,
+        bootstrapHint: String?
+    ) async throws -> Response {
+        try Task.checkCancellation()
+        let request = APIRequest(baseURL: baseURL, endpoint: endpoint, bodyEncoder: Self.makeBodyEncoder())
+        let authAdapter = APIAuthenticationAdapter(credentials: credentials, bootstrapHint: bootstrapHint)
+        let interceptor = Interceptor(
+            adapters: [authAdapter],
+            retriers: retryPolicy.map { [$0] } ?? []
+        )
 
-        let responseData: Data
-        let response: URLResponse
-        do {
-            (responseData, response) = try await URLSession.shared.data(for: request)
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
-        }
-        logger.info("Received response from \(url.absoluteString)")
+        let response = await session.request(request, interceptor: interceptor)
+            .validate(statusCode: 200..<300)
+            .validate(contentType: ["application/json"])
+            .serializingDecodable(Response.self, automaticallyCancelling: true, decoder: Self.makeDecoder())
+            .response
 
-        // TODO: Handle 401 unauthorized globally
-
-        guard let httpResponse = response as? HTTPURLResponse,
-            (200...299).contains(httpResponse.statusCode)
-        else {
-            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
-            logger.error("HTTP Error: \(statusCode) for URL \(url.absoluteString)")
-            throw APIError.httpError(statusCode: statusCode)
+        try Task.checkCancellation()
+        switch response.result {
+        case .success(let value):
+            return value
+        case .failure(let error):
+            throw mapError(error)
         }
+    }
 
-        do {
-            let decodedResponse = try decoder.decode(T.self, from: responseData)
-            logger.debug("Decoded response successfully for \(url.absoluteString)")
-            return decodedResponse
-        } catch {
-            logger.error("Decoding error for URL \(url.absoluteString): \(error)")
-            throw APIError.decodingError(error)
+    private func mapError(_ error: AFError) -> Error {
+        if case .requestRetryFailed(_, let originalError) = error, let afError = originalError as? AFError {
+            return mapError(afError)
         }
+        if error.isExplicitlyCancelledError || (error.underlyingError as? URLError)?.code == .cancelled {
+            return CancellationError()
+        }
+        switch error {
+        case .createURLRequestFailed(let underlyingError):
+            if let apiError = underlyingError as? APIError {
+                return apiError
+            }
+            return APIError.requestFailed(underlyingError)
+        case .responseValidationFailed(reason: .unacceptableStatusCode(let statusCode)):
+            return APIError.httpError(statusCode: statusCode)
+        case .responseSerializationFailed:
+            return APIError.decodingError(error.underlyingError ?? error)
+        default:
+            return APIError.requestFailed(error.underlyingError ?? error)
+        }
+    }
+
+    private static func makeDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        return decoder
+    }
+
+    private static func makeBodyEncoder() -> JSONParameterEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        return JSONParameterEncoder(encoder: encoder)
     }
 }

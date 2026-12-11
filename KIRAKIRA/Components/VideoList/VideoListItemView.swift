@@ -99,7 +99,7 @@ struct VideoListItemView: View {
     
     @ViewBuilder
     private var uploader: some View {
-        Text(uploaderNameOverride ?? video.uploaderNickname ?? "Anonymous User")
+        Text(uploaderNameOverride ?? video.uploaderNickname ?? String(localized: .anonymousUser))
             .lineLimit(1)
             .font(.caption2)
             .foregroundStyle(.secondary)

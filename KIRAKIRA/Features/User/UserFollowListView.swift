@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct UserFollowListView: View {
+    @Environment(AppServices.self) private var services
     let uid: Int
     let kind: FollowListKind
     let animationNamespace: Namespace.ID
@@ -27,11 +28,11 @@ struct UserFollowListView: View {
         #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
-        .task(id: kind) {
-            await viewModel.load(uid: uid, kind: kind)
+        .task(id: FollowListLoadKey(uid: uid, kind: kind, sessionID: services.auth.session.snapshot.id)) {
+            await viewModel.load(uid: uid, kind: kind, apiService: services.apiService, session: services.auth.session)
         }
         .refreshable {
-            await viewModel.load(uid: uid, kind: kind)
+            await viewModel.load(uid: uid, kind: kind, apiService: services.apiService, session: services.auth.session)
         }
     }
 
@@ -45,10 +46,11 @@ struct UserFollowListView: View {
                         FollowListUserRow(user: user)
                     }
                     .task {
-                        await viewModel.loadMoreIfNeeded(currentItem: user)
+                        await viewModel.loadMoreIfNeeded(
+                            currentItem: user, apiService: services.apiService, session: services.auth.session)
                     }
                 }
-                
+
                 if viewModel.isLoadingMore {
                     HStack {
                         Spacer()
@@ -106,10 +108,9 @@ extension FollowListKind {
     }
 }
 
-#Preview {
+#Preview(traits: .commonPreviewTrait) {
     @Previewable @Namespace var animationNamespace
     NavigationStack {
         UserFollowListView(uid: 1, kind: .followers, animationNamespace: animationNamespace)
     }
-    .environment(GlobalStateManager())
 }

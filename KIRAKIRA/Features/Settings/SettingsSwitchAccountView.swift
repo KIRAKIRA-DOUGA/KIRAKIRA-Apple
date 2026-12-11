@@ -2,11 +2,15 @@ import SwiftUI
 
 struct SettingsSwitchAccountView: View {
     @State private var isShowingLogin = false
-    @State private var authManager = AuthManager.shared
+    @State private var accountError: String?
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
     private let hStackSpacing: CGFloat = 12
 
     func delete(at offsets: IndexSet) {
+        authManager.clearError()
         authManager.removeAccounts(at: offsets)
+        accountError = authManager.errorMessage
     }
 
     var body: some View {
@@ -42,7 +46,7 @@ struct SettingsSwitchAccountView: View {
 
                             Spacer()
 
-                            if authManager.credentials?.id == account.id { checkmark }
+                            if authManager.credentials?.uuid == account.id { checkmark }
                         }
                     }
                 }
@@ -66,6 +70,17 @@ struct SettingsSwitchAccountView: View {
         .task {
             await authManager.refreshAccountProfiles()
         }
+        .alert(
+            String(localized: .errorOperationFailed),
+            isPresented: Binding(
+                get: { accountError != nil },
+                set: { if !$0 { accountError = nil } }
+            )
+        ) {
+            Button(.actionOk) { accountError = nil }
+        } message: {
+            Text(accountError ?? "")
+        }
     }
 
     var checkmark: some View {
@@ -75,7 +90,7 @@ struct SettingsSwitchAccountView: View {
     }
 
     @ViewBuilder
-    private func accountAvatar(_ account: Credentials) -> some View {
+    private func accountAvatar(_ account: UserAccount) -> some View {
         UserAvatarView(imageId: account.avatar)
             .frame(width: 50, height: 50)
     }

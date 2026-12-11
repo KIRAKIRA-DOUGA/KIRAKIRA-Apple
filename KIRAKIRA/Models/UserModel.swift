@@ -1,12 +1,12 @@
 import Foundation
 
-struct UserInfoDTO: Codable {
+nonisolated struct UserInfoDTO: Codable {
     let username: String
     let userNickname: String
     let avatar: String?  // path of the avatar image
 }
 
-struct AccountProfileDTO: Codable {
+nonisolated struct AccountProfileDTO: Codable {
     let username: String?
     let userNickname: String?
     let avatar: String?
@@ -15,18 +15,18 @@ struct AccountProfileDTO: Codable {
     let userBirthday: String?
 }
 
-struct SelfUserInfoRequestDTO: Codable {
+nonisolated struct SelfUserInfoRequestDTO: Codable {
     let uuid: String
     let token: String
 }
 
-struct SelfUserInfoResponseDTO: Codable {
+nonisolated struct SelfUserInfoResponseDTO: Codable {
     let success: Bool
     let message: String?
     let result: AccountProfileDTO?
 }
 
-struct FollowStatsResponseDTO: Codable {
+nonisolated struct FollowStatsResponseDTO: Codable {
     let success: Bool
     let message: String?
     let followingCount: Int?

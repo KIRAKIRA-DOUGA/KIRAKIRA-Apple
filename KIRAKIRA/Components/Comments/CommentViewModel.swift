@@ -1,22 +1,38 @@
-import Combine
 import Foundation
 
 @MainActor
 @Observable
-class CommentViewModel {
-    var state: LoadingState<[VideoCommentDTO]> = .idle
-    private let apiService = APIService.shared
+final class CommentViewModel {
+    private var storedState: LoadingState<[VideoCommentDTO]> = .idle
+    private var session: AuthSession?
+    private var loadedSessionID: UUID?
 
-    func fetch(of id: Int) async {
-        state.beginLoading()
+    var state: LoadingState<[VideoCommentDTO]> {
+        guard session?.snapshot.id == loadedSessionID else { return .idle }
+        return storedState
+    }
+
+    func fetch(of id: Int, apiService: any APIServiceProtocol, session: AuthSession) async {
+        guard !Task.isCancelled else { return }
+        let snapshot = session.snapshot
+        if loadedSessionID != snapshot.id { storedState = .idle }
+        self.session = session
+        loadedSessionID = snapshot.id
+        storedState.beginLoading()
 
         do {
-            let response: VideoRequestCommentDTO = try await apiService.request(.getVideoComments(id: id))
-            state = response.videoCommentList.isEmpty ? .empty : .success(response.videoCommentList)
+            let response: VideoRequestCommentDTO = try await apiService.request(
+                .getVideoComments(id: id), credentials: snapshot.credentials, bootstrapHint: snapshot.bootstrapHint
+            )
+            try Task.checkCancellation()
+            guard session.snapshot.id == snapshot.id else { return }
+            storedState = response.videoCommentList.isEmpty ? .empty : .success(response.videoCommentList)
         } catch is CancellationError {
-            state.cancelLoading()
+            guard session.snapshot.id == snapshot.id else { return }
+            storedState.cancelLoading()
         } catch {
-            state = .error(error.localizedDescription)
+            guard session.snapshot.id == snapshot.id else { return }
+            storedState = .error(error.localizedDescription)
         }
     }
 }

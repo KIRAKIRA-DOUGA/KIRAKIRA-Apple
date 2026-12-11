@@ -1,8 +1,10 @@
 import SwiftUI
 
 struct MyView: View {
-    @Environment(GlobalStateManager.self) private var globalStateManager
-    @State private var authManager = AuthManager.shared
+    @Environment(\.presentLogin) private var presentLogin
+    @Environment(AppServices.self) private var services
+    private var authManager: AuthManager { services.auth }
+    @State private var isShowingSettings = false
     let animationNamespace: Namespace.ID
 
     let avatarSize: CGFloat = 60
@@ -17,15 +19,19 @@ struct MyView: View {
                             UserView(animationNamespace: animationNamespace)
                         } label: {
                             HStack(spacing: userInfoSpacing) {
-                                UserAvatarView(imageId: authManager.credentials?.avatar)
+                                UserAvatarView(imageId: authManager.currentAccount?.avatar)
                                     .frame(width: avatarSize, height: avatarSize)
 
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(verbatim: authManager.credentials?.displayName ?? authManager.credentials?.email ?? "")
-                                        .font(.title3)
-                                        .bold()
+                                    Text(
+                                        verbatim: authManager.currentAccount?.displayName ?? authManager.credentials?
+                                            .email
+                                            ?? ""
+                                    )
+                                    .font(.title3)
+                                    .bold()
 
-                                    if let username = authManager.credentials?.username, !username.isEmpty {
+                                    if let username = authManager.currentAccount?.username, !username.isEmpty {
                                         Text(verbatim: "@\(username)")
                                             .font(.footnote)
                                             .fontDesign(.monospaced)
@@ -36,21 +42,19 @@ struct MyView: View {
                         }
                     }
 
-//                    Section {
-//                        NavigationLink {
-//                            MyNotificationsView()
-//                        } label: {
-//                            Label(.notifications, systemImage: "bell")
-//                                .badge(3)
-//                        }
-//
-//                        NavigationLink {
-//                            MyMessagesView()
-//                        } label: {
-//                            Label(.messages, systemImage: "message")
-//                                .badge(10)
-//                        }
-//                    }
+                    Section {
+                        NavigationLink {
+                            MyNotificationsView(animationNamespace: animationNamespace)
+                        } label: {
+                            Label(.notifications, systemImage: "bell")
+                        }
+
+                        NavigationLink {
+                            MyMessagesView()
+                        } label: {
+                            Label(.messages, systemImage: "message")
+                        }
+                    }
 
                     Section {
                         NavigationLink {
@@ -60,13 +64,13 @@ struct MyView: View {
                         }
 
                         NavigationLink {
-                            MyHistoryView()
+                            MyHistoryView(animationNamespace: animationNamespace)
                         } label: {
                             Label(.userHistory, systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90")
                         }
                     }
                 } else {
-                    Button(action: { globalStateManager.isShowingLogin = true }) {  // TODO: 打开登录fullscreenCover
+                    Button(action: { presentLogin() }) {  // TODO: 打开登录fullscreenCover
                         HStack(spacing: userInfoSpacing) {
                             Image(systemName: "person.crop.circle")
                                 .resizable()
@@ -87,9 +91,12 @@ struct MyView: View {
             .toolbar {
                 ToolbarItem {
                     Button(.settings, systemImage: "gear") {
-                        globalStateManager.showSettings()
+                        isShowingSettings = true
                     }
                 }
+            }
+            .sheet(isPresented: $isShowingSettings) {
+                SettingsView()
             }
         }
     }

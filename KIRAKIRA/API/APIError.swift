@@ -1,6 +1,6 @@
 import Foundation
 
-enum APIError: Error, LocalizedError {
+nonisolated enum APIError: Error, LocalizedError, Equatable {
     case invalidURL
     case requestFailed(Error)
     case decodingError(Error)
@@ -22,6 +22,18 @@ enum APIError: Error, LocalizedError {
             )
         case .unknown:
             return String(localized: "ERROR_UNKNOWN")
+        }
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.invalidURL, .invalidURL),
+            (.requestFailed, .requestFailed),
+            (.decodingError, .decodingError),
+            (.httpError, .httpError):
+            return true
+        default:
+            return false
         }
     }
 }

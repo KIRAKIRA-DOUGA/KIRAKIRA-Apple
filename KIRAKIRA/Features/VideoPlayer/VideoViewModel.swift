@@ -1,22 +1,38 @@
-import Combine
 import Foundation
 
 @MainActor
 @Observable
-class VideoViewModel {
-    var state: LoadingState<GetVideoByKvidResponseDTO> = .idle
-    private let apiService = APIService.shared
+final class VideoViewModel {
+    private var storedState: LoadingState<GetVideoByKvidResponseDTO> = .idle
+    private var session: AuthSession?
+    private var loadedSessionID: UUID?
 
-    func fetchVideo(of id: Int) async {
-        state.beginLoading()
+    var state: LoadingState<GetVideoByKvidResponseDTO> {
+        guard session?.snapshot.id == loadedSessionID else { return .idle }
+        return storedState
+    }
+
+    func fetchVideo(of id: Int, apiService: any APIServiceProtocol, session: AuthSession) async {
+        guard !Task.isCancelled else { return }
+        let snapshot = session.snapshot
+        if loadedSessionID != snapshot.id { storedState = .idle }
+        self.session = session
+        loadedSessionID = snapshot.id
+        storedState.beginLoading()
 
         do {
-            let response: GetVideoByKvidResponseDTO = try await apiService.request(.getVideo(id: id))
-            state = .success(response)
+            let response: GetVideoByKvidResponseDTO = try await apiService.request(
+                .getVideo(id: id), credentials: snapshot.credentials, bootstrapHint: snapshot.bootstrapHint
+            )
+            try Task.checkCancellation()
+            guard session.snapshot.id == snapshot.id else { return }
+            storedState = .success(response)
         } catch is CancellationError {
-            state.cancelLoading()
+            guard session.snapshot.id == snapshot.id else { return }
+            storedState.cancelLoading()
         } catch {
-            state = .error(error.localizedDescription)
+            guard session.snapshot.id == snapshot.id else { return }
+            storedState = .error(error.localizedDescription)
         }
     }
 }

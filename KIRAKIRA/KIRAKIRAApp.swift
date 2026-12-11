@@ -9,42 +9,15 @@ import SwiftUI
 
 @main
 struct KIRAKIRAApp: App {
-    @State private var globalStateManager = GlobalStateManager()
-    @State private var isSplashShowing = true
-    @State private var isSplashVisible = true
-    @State private var isSplashHitAllowed = true
-    @AppSetting(\.globalColorScheme) private var globalColorScheme
-    private var appearanceManager = AppearanceManager()
+    @State private var services = AppServices(
+        apiService: APIService(),
+        credentialStore: KeychainCredentialStore()
+    )
 
     var body: some Scene {
         WindowGroup {
-            MainView()
-                .environment(globalStateManager)
-                .onAppear(perform: {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                        isSplashShowing = false
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            isSplashHitAllowed = false
-                        }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                            globalStateManager.isSplashFinished = true
-                        }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                            isSplashVisible = false
-                        }
-                    }
-                })
-                .overlay {
-                    if isSplashVisible {
-                        LaunchScreenView(isShowing: isSplashShowing, isHitAllowed: isSplashHitAllowed)
-                    }
-                }
-                .task {
-                    appearanceManager.updateWindowStyle()
-                }
-                .onChange(of: globalColorScheme) {
-                    appearanceManager.updateWindowStyle()
-                }
+            SceneRootView()
+                .environment(services)
         }
     }
 }

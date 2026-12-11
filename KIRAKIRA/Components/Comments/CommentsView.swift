@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct CommentsView<Header: View>: View {
+    @Environment(AppServices.self) private var services
     let videoId: Int
     let commentViewModel: CommentViewModel
     private let header: Header
@@ -35,7 +36,8 @@ struct CommentsView<Header: View>: View {
             }
             .animation(.easeInOut(duration: 0.25), value: commentViewModel.state)
             .refreshable {
-                await commentViewModel.fetch(of: videoId)
+                await commentViewModel.fetch(
+                    of: videoId, apiService: services.apiService, session: services.auth.session)
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 SendTextField(
@@ -79,7 +81,5 @@ struct CommentsView<Header: View>: View {
     NavigationStack {
         CommentsView(videoId: 1, commentViewModel: commentViewModel)
     }
-    .task {
-        await commentViewModel.fetch(of: 1)
-    }
+
 }
