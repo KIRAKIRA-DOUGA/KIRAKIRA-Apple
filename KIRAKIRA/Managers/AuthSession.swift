@@ -7,6 +7,7 @@ final class AuthSession {
     private(set) var snapshot: SessionSnapshot
 
     var credentials: Credentials? { snapshot.credentials }
+    var sessionID: UUID { snapshot.id }
 
     init(credentials: Credentials? = nil, bootstrapHint: String? = nil) {
         snapshot = SessionSnapshot(id: UUID(), credentials: credentials, bootstrapHint: bootstrapHint)

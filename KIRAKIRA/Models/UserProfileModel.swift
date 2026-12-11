@@ -1,6 +1,6 @@
 import Foundation
 
-struct PublicUserProfile: Codable, Equatable {
+nonisolated struct PublicUserProfile: Codable, Equatable, Sendable {
     let username: String?
     let userNickname: String?
     let avatar: String?
@@ -19,7 +19,7 @@ struct PublicUserProfile: Codable, Equatable {
     }
 }
 
-nonisolated struct GetPublicUserResponseDTO: Codable {
+nonisolated struct GetPublicUserResponseDTO: Codable, Sendable {
     let success: Bool
     let message: String?
     let result: PublicUserProfile?

@@ -15,6 +15,8 @@ nonisolated struct APIAuthenticationAdapter: RequestAdapter {
         // Cookies are supplied exclusively by this request's captured credentials, including guest requests.
         request.httpShouldHandleCookies = false
         request.headers.remove(name: "Cookie")
+        // Foundation ignores `allHTTPHeaderFields = [:]` when removing the last header.
+        request.setValue(nil, forHTTPHeaderField: "Cookie")
 
         if let credentials {
             var cookie =
