@@ -63,27 +63,19 @@ private struct SettingsContentView: View {
                 }
 
                 Section {
-                    NavigationLink {
-                        SettingsAppearanceView()
-                    } label: {
+                    NavigationLink(value: SettingsPath.appearance) {
                         Label(.settingsAppearance, systemImage: "paintbrush")
                     }
 
-                    NavigationLink {
-                        SettingsPlayerView()
-                    } label: {
+                    NavigationLink(value: SettingsPath.player) {
                         Label(.settingsPlaying, systemImage: "play")
                     }
 
-                    NavigationLink {
-                        SettingsDanmakuView()
-                    } label: {
+                    NavigationLink(value: SettingsPath.danmaku) {
                         Label(.settingsDanmaku, systemImage: "list.bullet.indent")
                     }
 
-                    NavigationLink {
-                        SettingsAboutView()
-                    } label: {
+                    NavigationLink(value: SettingsPath.about) {
                         Label(.settingsAbout, systemImage: "info.circle")
                     }
                 } header: {
@@ -91,9 +83,7 @@ private struct SettingsContentView: View {
                 }
 
                 Section {
-                    NavigationLink {
-                        SettingsSwitchAccountView()
-                    } label: {
+                    NavigationLink(value: SettingsPath.switchAccount) {
                         Text(.switchAccount)
                     }
 
@@ -144,6 +134,16 @@ private struct SettingsContentView: View {
                     ChangeEmailViewNewAddressVerification(path: $path)
                 case .changeEmailSuccess:
                     ChangeEmailViewSuccess(path: $path)
+                case .appearance:
+                    SettingsAppearanceView()
+                case .player:
+                    SettingsPlayerView()
+                case .danmaku:
+                    SettingsDanmakuView()
+                case .about:
+                    SettingsAboutView()
+                case .switchAccount:
+                    SettingsSwitchAccountView()
                 }
             }
             .toolbar {
@@ -176,6 +176,11 @@ enum SettingsPath: Hashable {
     case changeEmailNewAddress
     case changeEmailNewAddressVerification
     case changeEmailSuccess
+    case appearance
+    case player
+    case danmaku
+    case about
+    case switchAccount
 }
 
 // MARK: - Child operation dismissal protection
