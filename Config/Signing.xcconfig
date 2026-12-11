@@ -1,0 +1,7 @@
+// Shared signing settings for all targets.
+// To sign with a different team locally, create Config/Signing.local.xcconfig (git-ignored)
+// containing, for example: DEVELOPMENT_TEAM = ABCDE12345
+
+DEVELOPMENT_TEAM = BK37D9KGU4
+
+#include? "Signing.local.xcconfig"

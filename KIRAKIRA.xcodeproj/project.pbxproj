@@ -30,6 +30,7 @@
 		4567B22C2EDAC53C00235173 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		456EE4032ED24D6B0040A84A /* KIRAKIRA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KIRAKIRA.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0DE00000000000000000002 /* KIRAKIRATests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KIRAKIRATests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A17A0000000000000000000C /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Signing.xcconfig; path = Config/Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -74,6 +75,7 @@
 				4567B22C2EDAC53C00235173 /* README.md */,
 				4567B2292EDAC52C00235173 /* .gitignore */,
 				4567B2272EDABEDC00235173 /* .swift-format */,
+				A17A0000000000000000000C /* Signing.xcconfig */,
 				456EE4052ED24D6B0040A84A /* KIRAKIRA */,
 				C0DE00000000000000000003 /* KIRAKIRATests */,
 				456EE4042ED24D6B0040A84A /* Products */,
@@ -231,6 +233,7 @@
 /* Begin XCBuildConfiguration section */
 		456EE40C2ED24D6C0040A84A /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A17A0000000000000000000C /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -265,7 +268,6 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = 44F35H7N76;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -298,6 +300,7 @@
 		};
 		456EE40D2ED24D6C0040A84A /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A17A0000000000000000000C /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -332,7 +335,6 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = 44F35H7N76;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -363,7 +365,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 4WG9P84KNJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = KIRAKIRA;
@@ -406,7 +407,6 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 4WG9P84KNJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = KIRAKIRA;
@@ -446,7 +446,6 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 4WG9P84KNJ;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.2;
 				PRODUCT_BUNDLE_IDENTIFIER = moe.kirakira.tests;
@@ -468,7 +467,6 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 4WG9P84KNJ;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.2;
 				PRODUCT_BUNDLE_IDENTIFIER = moe.kirakira.tests;
