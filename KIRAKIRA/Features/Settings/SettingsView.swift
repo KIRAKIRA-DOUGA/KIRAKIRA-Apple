@@ -17,6 +17,7 @@ private struct SettingsContentView: View {
     @Environment(\.dismiss) private var dismiss
     let services: AppServices
     @State private var path: NavigationPath
+    @State private var blocking: SettingsBlockingViewModel
     @State private var operationInProgress = false
     @State private var logoutError: String?
 
@@ -29,6 +30,7 @@ private struct SettingsContentView: View {
             initialPath.append(initialDestination)
         }
         path = initialPath
+        blocking = SettingsBlockingViewModel(apiService: services.apiService, session: services.auth.session)
     }
 
     var body: some View {
@@ -48,9 +50,7 @@ private struct SettingsContentView: View {
                             Label(.security, systemImage: "lock")
                         }
 
-                        NavigationLink {
-
-                        } label: {
+                        NavigationLink(value: SettingsPath.blocking) {
                             Label(.settingsBlockAndHide, systemImage: "nosign")
                         }
 
@@ -129,6 +129,11 @@ private struct SettingsContentView: View {
                     SettingsPrivacyView(apiService: services.apiService, session: authManager.session)
                 case .invitations:
                     SettingsInvitationsView(apiService: services.apiService, session: authManager.session)
+                case .blocking:
+                    SettingsBlockingView(model: blocking)
+                case .blockingRules(let category):
+                    SettingsBlockingRulesView(model: blocking.rulesModel(for: category))
+                        .onAppear { blocking.disappear() }
                 case .security:
                     SettingsSecurityView(path: $path)
                 case .changeEmailPasswordVerification:
@@ -155,6 +160,7 @@ private struct SettingsContentView: View {
             #endif
         }
         .onPreferenceChange(SettingsOperationInProgressPreferenceKey.self) { operationInProgress = $0 }
+        .onChange(of: authManager.session.snapshot.id) { blocking.synchronizeSession() }
         .interactiveDismissDisabled(operationInProgress)
     }
 }
@@ -163,6 +169,8 @@ enum SettingsPath: Hashable {
     case profile
     case privacy
     case invitations
+    case blocking
+    case blockingRules(BlockingRuleCategory)
     case security
     case changeEmailPasswordVerification
     case changeEmailNewAddress
