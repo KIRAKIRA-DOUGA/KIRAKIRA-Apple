@@ -223,3 +223,15 @@ extension Endpoint where Response == UpdateBrowsingHistoryResponseDTO {
         .post("/history/merge", body: body)
     }
 }
+
+// MARK: - Privacy
+
+extension Endpoint where Response == PrivacySettingsResponseDTO {
+    static var getPrivacySettings: Self {
+        .post("/user/settings", body: [String: String]())
+    }
+
+    static func updatePrivacySettings(_ body: PrivacySettingsUpdateDTO) -> Self {
+        .post("/user/settings/update", body: body)
+    }
+}

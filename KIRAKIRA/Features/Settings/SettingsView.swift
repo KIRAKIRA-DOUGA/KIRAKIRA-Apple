@@ -1,13 +1,29 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @Environment(\.dismiss) private var dismiss
     @Environment(AppServices.self) private var services
-    @State private var path: NavigationPath
-    @State private var logoutError: String?
-    private var authManager: AuthManager { services.auth }
+    let initialDestination: SettingsPath?
 
     init(initialDestination: SettingsPath? = nil) {
+        self.initialDestination = initialDestination
+    }
+
+    var body: some View {
+        SettingsContentView(services: services, initialDestination: initialDestination)
+    }
+}
+
+private struct SettingsContentView: View {
+    @Environment(\.dismiss) private var dismiss
+    let services: AppServices
+    @State private var path: NavigationPath
+    @State private var operationInProgress = false
+    @State private var logoutError: String?
+
+    private var authManager: AuthManager { services.auth }
+
+    init(services: AppServices, initialDestination: SettingsPath?) {
+        self.services = services
         var initialPath = NavigationPath()
         if let initialDestination {
             initialPath.append(initialDestination)
@@ -24,9 +40,7 @@ struct SettingsView: View {
                             Label(.settingsProfile, systemImage: "person.crop.circle")
                         }
 
-                        NavigationLink {
-
-                        } label: {
+                        NavigationLink(value: SettingsPath.privacy) {
                             Label(.settingsPrivacy, systemImage: "hand.raised")
                         }
 
@@ -113,6 +127,8 @@ struct SettingsView: View {
                 case .profile:
                     SettingsProfileView(account: authManager.currentAccount)
                         .id(authManager.session.snapshot.id)
+                case .privacy:
+                    SettingsPrivacyView(apiService: services.apiService, session: authManager.session)
                 case .security:
                     SettingsSecurityView(path: $path)
                 case .changeEmailPasswordVerification:
@@ -127,23 +143,40 @@ struct SettingsView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(.close, systemImage: "xmark", role: .close, action: { dismiss() })
+                    Button(.close, systemImage: "xmark", role: .close) {
+                        guard !operationInProgress else { return }
+                        dismiss()
+                    }
+                    .disabled(operationInProgress)
                 }
             }
             #if !os(macOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
         }
+        .onPreferenceChange(SettingsOperationInProgressPreferenceKey.self) { operationInProgress = $0 }
+        .interactiveDismissDisabled(operationInProgress)
     }
 }
 
 enum SettingsPath: Hashable {
     case profile
+    case privacy
     case security
     case changeEmailPasswordVerification
     case changeEmailNewAddress
     case changeEmailNewAddressVerification
     case changeEmailSuccess
+}
+
+// MARK: - Child operation dismissal protection
+
+struct SettingsOperationInProgressPreferenceKey: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
 }
 
 #Preview(traits: .commonPreviewTrait) {

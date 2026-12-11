@@ -158,6 +158,23 @@
         }
       }
     },
+    "AUTHENTICATOR" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authenticator"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "验证器"
+          }
+        }
+      }
+    },
     "AUTH_EMAIL_ALREADY_REGISTERED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -290,23 +307,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天的验证码尝试次数已达上限。"
-          }
-        }
-      }
-    },
-    "AUTHENTICATOR" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Authenticator"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "验证器"
           }
         }
       }
@@ -1164,6 +1164,23 @@
         }
       }
     },
+    "LOGIN_PROMPT_FOLLOWING_FEED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log in to see updates from everything you follow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录以查看你关注的所有动态"
+          }
+        }
+      }
+    },
     "LOG_IN" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1211,23 +1228,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登出"
-          }
-        }
-      }
-    },
-    "LOGIN_PROMPT_FOLLOWING_FEED" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Log in to see updates from everything you follow"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录以查看你关注的所有动态"
           }
         }
       }
@@ -1577,6 +1577,397 @@
         }
       }
     },
+    "PRIVACY_AGE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Age"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "年龄"
+          }
+        }
+      }
+    },
+    "PRIVACY_CONFIRMATION_DESCRIPTION" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The save result could not be confirmed. Try Again only syncs the actual settings from the server; it does not resend the save request. Editing stays disabled until the settings are synced."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存结果尚未确认。重试只会同步服务器上的实际设置，不会重新发送保存请求。同步完成前无法继续修改。"
+          }
+        }
+      }
+    },
+    "PRIVACY_CONFIRMATION_PENDING" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy settings need confirmation"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐私设置待确认"
+          }
+        }
+      }
+    },
+    "PRIVACY_CONFIRMING" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirming privacy settings…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在核对隐私设置…"
+          }
+        }
+      }
+    },
+    "PRIVACY_FOLLOWERS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Followers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粉丝"
+          }
+        }
+      }
+    },
+    "PRIVACY_FOLLOWERS_ONLY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Followers only"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅关注者"
+          }
+        }
+      }
+    },
+    "PRIVACY_FOLLOWING" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Following"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关注"
+          }
+        }
+      }
+    },
+    "PRIVACY_HIDDEN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏"
+          }
+        }
+      }
+    },
+    "PRIVACY_INVALID_RESPONSE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server returned invalid privacy settings. Please sync again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器返回的隐私设置无效，请重新同步。"
+          }
+        }
+      }
+    },
+    "PRIVACY_LOADING" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading privacy settings…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加载隐私设置…"
+          }
+        }
+      }
+    },
+    "PRIVACY_PERSONAL_INFORMATION" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal information"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人信息"
+          }
+        }
+      }
+    },
+    "PRIVACY_PUBLIC" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Public"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公开"
+          }
+        }
+      }
+    },
+    "PRIVACY_REQUEST_REJECTED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server rejected the privacy settings request. Please try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器未接受隐私设置请求，请重试。"
+          }
+        }
+      }
+    },
+    "PRIVACY_RESET" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置"
+          }
+        }
+      }
+    },
+    "PRIVACY_RESET_MESSAGE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your birthday, age, following, followers, and collections will all be public."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生日、年龄、关注、粉丝和收藏将全部设为公开。"
+          }
+        }
+      }
+    },
+    "PRIVACY_RESET_TITLE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset privacy settings?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置隐私设置？"
+          }
+        }
+      }
+    },
+    "PRIVACY_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings saved"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置已保存"
+          }
+        }
+      }
+    },
+    "PRIVACY_SAVING" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving privacy settings…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在保存隐私设置…"
+          }
+        }
+      }
+    },
+    "PRIVACY_SET_ALL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set all to"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部设为"
+          }
+        }
+      }
+    },
+    "PRIVACY_SET_ALL_HINT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies to all five privacy settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用于全部五项隐私设置。"
+          }
+        }
+      }
+    },
+    "PRIVACY_SIGN_IN_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close settings and sign in again to manage your privacy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请关闭设置并重新登录，以管理你的隐私设置。"
+          }
+        }
+      }
+    },
+    "PRIVACY_SIGN_IN_TITLE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to manage privacy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后管理隐私"
+          }
+        }
+      }
+    },
+    "PRIVACY_SOCIAL_COLLECTIONS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Social & collections"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社交与收藏"
+          }
+        }
+      }
+    },
     "REENTER_PASSWORD" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1744,23 +2135,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安全"
-          }
-        }
-      }
-    },
-    "SET_UP_USERNAME_NICKNAME" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set up your username and nickname."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置用户名和昵称。"
           }
         }
       }
@@ -2259,6 +2633,23 @@
         }
       }
     },
+    "SET_UP_USERNAME_NICKNAME" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up your username and nickname."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置用户名和昵称。"
+          }
+        }
+      }
+    },
     "SHARE" : {
       "comment" : "The action of sharing.",
       "extractionState" : "manual",
@@ -2347,40 +2738,6 @@
         }
       }
     },
-    "USER_BLOCK_CONFIRM_MESSAGE" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blocking this user will unfollow them and prevent you from viewing their profile and videos."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "屏蔽后将取消关注，并且无法查看该用户的主页和视频。"
-          }
-        }
-      }
-    },
-    "USER_BLOCK_CONFIRM_TITLE" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Block This User?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "屏蔽该用户？"
-          }
-        }
-      }
-    },
     "USER_BLOCKED_BY_TARGET" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2411,6 +2768,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已屏蔽该用户"
+          }
+        }
+      }
+    },
+    "USER_BLOCK_CONFIRM_MESSAGE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocking this user will unfollow them and prevent you from viewing their profile and videos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏蔽后将取消关注，并且无法查看该用户的主页和视频。"
+          }
+        }
+      }
+    },
+    "USER_BLOCK_CONFIRM_TITLE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block This User?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏蔽该用户？"
           }
         }
       }
@@ -2899,6 +3290,23 @@
         }
       }
     },
+    "VIDEOS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频"
+          }
+        }
+      }
+    },
     "VIDEO_OPEN_TAG_EDITOR" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3196,23 +3604,6 @@
         }
       }
     },
-    "VIDEOS" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videos"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "视频"
-          }
-        }
-      }
-    },
     "WELCOME_BACK" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3247,15 +3638,9 @@
         }
       }
     },
-    "添加别名" : {
-
-    },
-    "添加语言" : {
-
-    },
-    "编辑标签" : {
-
-    }
+    "添加别名" : {},
+    "添加语言" : {},
+    "编辑标签" : {}
   },
   "version" : "1.1"
 }
