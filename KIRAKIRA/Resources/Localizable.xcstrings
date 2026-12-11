@@ -1419,6 +1419,23 @@
         }
       }
     },
+    "FEATURE_NOT_AVAILABLE_YET" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂未开放"
+          }
+        }
+      }
+    },
     "GUEST" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2146,23 +2163,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最新"
-          }
-        }
-      }
-    },
-    "LOGIN_PROMPT_FOLLOWING_FEED" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Log in to see updates from everything you follow"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录以查看你关注的所有动态"
           }
         }
       }

@@ -128,12 +128,9 @@ struct UserView: View {
                 videosContent(profile: profile, uid: uid)
                     .transition(.opacity)
             case .collections:
-                ContentUnavailableView(
-                    String(localized: .userCollections),
-                    systemImage: "star"
-                )
-                .frame(minHeight: 240)
-                .transition(.opacity)
+                ContentUnavailableView(.featureNotAvailableYet, systemImage: "star")
+                    .frame(minHeight: 240)
+                    .transition(.opacity)
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showingView)
