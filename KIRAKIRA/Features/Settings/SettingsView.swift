@@ -54,9 +54,7 @@ private struct SettingsContentView: View {
                             Label(.settingsBlockAndHide, systemImage: "nosign")
                         }
 
-                        NavigationLink {
-
-                        } label: {
+                        NavigationLink(value: SettingsPath.invitations) {
                             Label(.invitationCode, systemImage: "gift")
                         }
                     } header: {
@@ -129,6 +127,8 @@ private struct SettingsContentView: View {
                         .id(authManager.session.snapshot.id)
                 case .privacy:
                     SettingsPrivacyView(apiService: services.apiService, session: authManager.session)
+                case .invitations:
+                    SettingsInvitationsView(apiService: services.apiService, session: authManager.session)
                 case .security:
                     SettingsSecurityView(path: $path)
                 case .changeEmailPasswordVerification:
@@ -162,6 +162,7 @@ private struct SettingsContentView: View {
 enum SettingsPath: Hashable {
     case profile
     case privacy
+    case invitations
     case security
     case changeEmailPasswordVerification
     case changeEmailNewAddress

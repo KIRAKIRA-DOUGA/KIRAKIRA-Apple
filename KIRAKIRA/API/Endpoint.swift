@@ -224,7 +224,7 @@ extension Endpoint where Response == UpdateBrowsingHistoryResponseDTO {
     }
 }
 
-// MARK: - Privacy
+// MARK: - Privacy & Invitations
 
 extension Endpoint where Response == PrivacySettingsResponseDTO {
     static var getPrivacySettings: Self {
@@ -233,5 +233,17 @@ extension Endpoint where Response == PrivacySettingsResponseDTO {
 
     static func updatePrivacySettings(_ body: PrivacySettingsUpdateDTO) -> Self {
         .post("/user/settings/update", body: body)
+    }
+}
+
+extension Endpoint where Response == InvitationListResponseDTO {
+    static var getMyInvitationCode: Self {
+        .get("/user/myInvitationCode")
+    }
+}
+
+extension Endpoint where Response == InvitationCreationResponseDTO {
+    static var createInvitationCode: Self {
+        .post("/user/createInvitationCode", body: [String: String]())
     }
 }
