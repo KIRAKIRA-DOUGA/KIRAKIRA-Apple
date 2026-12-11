@@ -224,6 +224,26 @@ extension Endpoint where Response == UpdateBrowsingHistoryResponseDTO {
     }
 }
 
+// MARK: - Search & Tags
+
+extension Endpoint where Response == KeywordVideoSearchResponseDTO {
+    static func searchVideos(keyword: String) -> Self {
+        .get("/video/search", query: ["keyword": keyword])
+    }
+}
+
+extension Endpoint where Response == TagVideoSearchResponseDTO {
+    static func searchVideosByTags(_ body: SearchVideosByTagsRequestDTO) -> Self {
+        .post("/video/search/tag", body: body)
+    }
+}
+
+extension Endpoint where Response == VideoTagSearchResponseDTO {
+    static func searchVideoTags(query: String) -> Self {
+        .get("/video/tag/search", query: ["tagName": query])
+    }
+}
+
 // MARK: - Privacy & Invitations
 
 extension Endpoint where Response == PrivacySettingsResponseDTO {

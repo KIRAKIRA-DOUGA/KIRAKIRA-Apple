@@ -62,7 +62,7 @@ nonisolated struct ThumbVideoResponseDTO: Codable {
     let videos: [ThumbVideoItem]
 }
 
-nonisolated struct ThumbVideoItem: Codable, Identifiable, Equatable {
+nonisolated struct ThumbVideoItem: Codable, Identifiable, Equatable, Sendable {
     let videoId: Int
     let title: String
     let image: String?  // path of the thumbnail image
