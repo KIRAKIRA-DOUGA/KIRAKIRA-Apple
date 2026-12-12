@@ -253,7 +253,7 @@ private struct BlockingEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(actionTitle, role: .confirm, action: model.submitEditor)
-                        .disabled(!model.canAdd || model.isLookingUp || input.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(!model.canSubmitEditor || input.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .alert(.blockingConfirmationPending, isPresented: alert) {
@@ -267,7 +267,7 @@ private struct BlockingEditorView: View {
 
 private struct BlockingTagChoice: View {
     @Environment(\.locale) private var locale
-    let tag: BlockingTag
+    let tag: VideoTag
     let enabled: Bool
     let action: () -> Void
 
@@ -331,7 +331,7 @@ private struct BlockingToolbarPreview: View {
     List {
         BlockingRuleRow(rule: BlockingRule(category: .block, value: "example-user", createdAt: .distantPast, uid: 42, userNickname: "示例用户"))
         BlockingRuleRow(rule: BlockingRule(category: .hide, value: "missing-uid-example", createdAt: .distantPast, userNickname: "资料暂缺"))
-        BlockingRuleRow(rule: BlockingRule(category: .tag, value: "7", createdAt: .distantPast, tag: BlockingTag(tagId: 7, tagNameList: [.init(lang: "zh-Hans", tagName: [.init(name: "示例标签", isDefault: true, isOriginalTagName: true)])])))
+        BlockingRuleRow(rule: BlockingRule(category: .tag, value: "7", createdAt: .distantPast, tag: VideoTag(tagId: 7, tagNameList: [.init(lang: "zh-Hans", tagName: [.init(name: "示例标签", isDefault: true, isOriginalTagName: true)])])))
     }
     .environment(\.locale, Locale(identifier: "zh-Hans"))
 }

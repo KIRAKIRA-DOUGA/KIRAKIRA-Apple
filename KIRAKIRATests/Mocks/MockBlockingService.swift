@@ -22,7 +22,7 @@ final class MockBlockingService: BlockingSettingsServiceProtocol {
     }
     var changeHandler: (BlockingRuleCategory, String, Bool, Credentials) async throws -> BlockingMutationResult = { _, _, _, _ in .confirmed }
     var lookupHandler: (Int, Credentials) async throws -> BlockingUser = { uid, _ in BlockingUser(uid: uid) }
-    var searchHandler: (String, Credentials) async throws -> [BlockingTag] = { _, _ in [] }
+    var searchHandler: (String, Credentials) async throws -> [VideoTag] = { _, _ in [] }
     private(set) var reads: [Read] = []
     private(set) var writes: [Write] = []
     private(set) var lookupUIDs: [Int] = []
@@ -43,7 +43,7 @@ final class MockBlockingService: BlockingSettingsServiceProtocol {
         return try await lookupHandler(uid, credentials)
     }
 
-    func searchTags(query: String, credentials: Credentials) async throws -> [BlockingTag] {
+    func searchTags(query: String, credentials: Credentials) async throws -> [VideoTag] {
         searchQueries.append(query)
         return try await searchHandler(query, credentials)
     }

@@ -72,17 +72,10 @@ struct PrivacySettingsService: PrivacySettingsServiceProtocol {
     }
 
     private static func isDefiniteRejection(_ error: Error) -> Bool {
-        if case PrivacySettingsError.rejected = error { return true }
-        if case APIError.invalidURL = error { return true }
-        if case APIError.requestFailed(let underlying) = error { return isDefiniteRejection(underlying) }
-        if error is EncodingError { return true }
-        if case APIError.httpError(let status) = error {
-            return (400...499).contains(status) && status != 408
+        APIError.isDefiniteWriteRejection(error) { error in
+            if case PrivacySettingsError.rejected = error { return true }
+            return false
         }
-        if let error = error as? URLError {
-            return [.badURL, .unsupportedURL, .notConnectedToInternet, .cannotFindHost, .dnsLookupFailed].contains(error.code)
-        }
-        return false
     }
 }
 

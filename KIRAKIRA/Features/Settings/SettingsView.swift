@@ -30,7 +30,9 @@ private struct SettingsContentView: View {
             initialPath.append(initialDestination)
         }
         path = initialPath
-        blocking = SettingsBlockingViewModel(apiService: services.apiService, session: services.auth.session)
+        blocking = SettingsBlockingViewModel(
+            apiService: services.apiService, session: services.auth.session, relationships: services.relationships
+        )
     }
 
     var body: some View {

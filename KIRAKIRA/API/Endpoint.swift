@@ -295,12 +295,6 @@ extension Endpoint where Response == BlockingUserResponseDTO {
     }
 }
 
-extension Endpoint where Response == BlockingTagSearchResponseDTO {
-    static func searchBlockingTags(query: String) -> Self {
-        .get("/video/tag/search", query: ["tagName": query])
-    }
-}
-
 private extension BlockingRuleCategory {
     var blockingPathComponent: String {
         switch self {

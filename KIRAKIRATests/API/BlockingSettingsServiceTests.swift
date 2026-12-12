@@ -31,7 +31,7 @@ struct BlockingSettingsServiceTests {
         }
 
         let query = "a&b=#?+ 中文/%"
-        let request = try Endpoint.searchBlockingTags(query: query).makeURLRequest(baseURL: baseURL)
+        let request = try Endpoint.searchVideoTags(query: query).makeURLRequest(baseURL: baseURL)
         let url = try #require(request.url)
         let parsed = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
         #expect(parsed.path == "/video/tag/search")
@@ -197,10 +197,14 @@ struct BlockingSettingsServiceTests {
         #expect(transport.loads == 1)
         #expect(transport.lastPage == 0)
         #expect(transport.lastPageSize == 20)
-        let tag: [String: Any] = ["tagId": 42, "tagNameList": []]
+        let tag: [String: Any] = [
+            "tagId": 42,
+            "tagNameList": [["lang": "zhs", "tagName": [["name": "标签", "isDefault": true]]]],
+        ]
         transport.tagResponse = try BlockingTestSupport.decode(["success": true, "result": [tag, tag]])
         let tags = try await service.searchTags(query: "a&b+中文", credentials: BlockingTestSupport.credentials)
         #expect(tags.map(\.tagId) == [42])
+        #expect(tags.first?.displayName(locale: Locale(identifier: "zh-Hans")) == "标签")
         #expect(transport.searches == 1)
         #expect(transport.writes.isEmpty)
     }

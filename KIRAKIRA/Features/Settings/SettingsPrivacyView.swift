@@ -72,7 +72,7 @@ struct SettingsPrivacyView: View {
             }
         }
         .alert(.privacyConfirmationPending, isPresented: $model.showConfirmationError) {
-            Button(.errorTryAgain) { Task { await model.load() } }
+            Button(.errorTryAgain, action: model.retryConfirmation)
             Button(.actionCancel, role: .cancel) {}
         } message: {
             Text(.privacyConfirmationDescription)

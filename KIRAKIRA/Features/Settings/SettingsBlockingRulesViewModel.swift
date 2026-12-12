@@ -4,7 +4,7 @@ struct BlockingRuleEditor: Identifiable {
     let id = UUID()
     var input = ""
     var profile: BlockingUser?
-    var tags: [BlockingTag]?
+    var tags: [VideoTag]?
     var error: String?
 }
 
@@ -29,6 +29,8 @@ final class SettingsBlockingRulesViewModel {
 
     private let service: any BlockingSettingsServiceProtocol
     private let session: any BlockingSessionProviding
+    private let relationships: RelationshipStore?
+    private var writingRelationship: UserRelationship?
     private let onAuthorizationFailure: (() -> Void)?
     private var requiresSignIn = false
     private var readLease: UUID?
@@ -54,10 +56,12 @@ final class SettingsBlockingRulesViewModel {
     private var paginationNeedsRestart = false
 
     init(category: BlockingRuleCategory, service: any BlockingSettingsServiceProtocol,
-         session: any BlockingSessionProviding, onAuthorizationFailure: (() -> Void)? = nil) {
+         session: any BlockingSessionProviding, relationships: RelationshipStore? = nil,
+         onAuthorizationFailure: (() -> Void)? = nil) {
         self.category = category
         self.service = service
         self.session = session
+        self.relationships = relationships
         self.onAuthorizationFailure = onAuthorizationFailure
     }
 
@@ -66,6 +70,7 @@ final class SettingsBlockingRulesViewModel {
     var isSignedIn: Bool { session.credentials != nil && !requiresSignIn }
     private var busy: Bool { isWriting || isConfirming || state.isLoading || isAppending || operationTask != nil }
     var canAdd: Bool { isCurrentSession && isSignedIn && state.value != nil && !busy && pending == nil }
+    var canSubmitEditor: Bool { canAdd && !isLookingUp && relationship(for: editor?.profile?.uid)?.isLoading != true }
     var canLoadMore: Bool {
         isCurrentSession && isSignedIn && state.value != nil && !busy
             && (paginationNeedsRestart || receivedCount < serverTotal)
@@ -73,6 +78,12 @@ final class SettingsBlockingRulesViewModel {
 
     func canRemove(_ rule: BlockingRule) -> Bool {
         canAdd && validTarget(rule) && state.value?.entries.contains(where: { $0.id == rule.id }) == true
+            && relationship(for: rule.uid)?.isLoading != true
+    }
+
+    private func relationship(for uid: Int?) -> UserRelationship? {
+        guard category.isUser, let uid, isCurrentSession else { return nil }
+        return relationships?.relationship(for: uid)
     }
 
     func synchronizeSession() {
@@ -125,6 +136,8 @@ final class SettingsBlockingRulesViewModel {
         guard let credentials = session.credentials, isSignedIn, readLease == nil, !Task.isCancelled else { return }
         let expected = session.sessionID
         let lease = UUID()
+        let user = relationship(for: pending?.rule.uid)
+        let userRevision = user?.revision
         overviewRead = nil
         readLease = lease
         isConfirming = full
@@ -151,9 +164,14 @@ final class SettingsBlockingRulesViewModel {
                 if let mutation = pending {
                     let exists = entries.contains { $0.target == mutation.target }
                     if exists != mutation.removing {
-                        pending = nil
-                        successID = UUID()
-                        if !mutation.removing { editor = nil }
+                        // Do not overwrite a newer profile action while this read was in flight.
+                        if let user, !user.isLoading, user.revision == userRevision {
+                            user.beginMutation()
+                            applyConfirmed(mutation, user: user)
+                            user.finishMutation()
+                        } else {
+                            applyConfirmed(mutation, user: nil)
+                        }
                     }
                 }
             }
@@ -265,7 +283,7 @@ final class SettingsBlockingRulesViewModel {
     }
 
     func submitEditor() {
-        guard canAdd, var draft = editor else { return }
+        guard canSubmitEditor, var draft = editor else { return }
         let input = draft.input.trimmingCharacters(in: .whitespacesAndNewlines)
         if category.isUser {
             guard let uid = BlockingInput.positiveID(input) else {
@@ -294,7 +312,7 @@ final class SettingsBlockingRulesViewModel {
         }
     }
 
-    func selectTag(_ tag: BlockingTag) {
+    func selectTag(_ tag: VideoTag) {
         guard canAdd, tag.tagId > 0, editor?.tags?.contains(tag) == true else { return }
         change(Mutation(target: String(tag.tagId), removing: false, rule: BlockingRule(category: category, value: String(tag.tagId), createdAt: Date(), tag: tag)))
     }
@@ -352,6 +370,9 @@ final class SettingsBlockingRulesViewModel {
         }
         let expected = session.sessionID
         let lease = UUID()
+        // Share the profile's mutation lock only during the write, never while waiting for confirmation.
+        writingRelationship = relationship(for: mutation.rule.uid)
+        writingRelationship?.beginMutation()
         overviewRead = nil
         writeLease = lease
         successID = nil
@@ -363,6 +384,7 @@ final class SettingsBlockingRulesViewModel {
             guard let self else { return }
             var sent = false
             var reconcile = false
+            let previouslyNeededRestart = self.paginationNeedsRestart
             do {
                 try Task.checkCancellation()
                 guard self.current(expected), self.writeLease == lease else { return }
@@ -373,8 +395,7 @@ final class SettingsBlockingRulesViewModel {
                 try Task.checkCancellation()
                 guard self.current(expected), self.writeLease == lease else { return }
                 if result == .confirmed {
-                    self.pending = nil
-                    self.applyConfirmed(mutation)
+                    self.applyConfirmed(mutation, user: self.writingRelationship)
                 }
                 reconcile = true
             } catch {
@@ -386,11 +407,13 @@ final class SettingsBlockingRulesViewModel {
                     return
                 } else {
                     self.pending = nil
+                    self.paginationNeedsRestart = previouslyNeededRestart
                     if self.editor != nil { self.editor?.error = error.localizedDescription }
                     else { self.message = error.localizedDescription }
                 }
             }
             guard self.current(expected), self.writeLease == lease else { return }
+            self.finishRelationshipWrite()
             self.isWriting = false
             self.writingRuleID = nil
             if reconcile, !Task.isCancelled { await self.read(full: self.pending != nil) }
@@ -400,8 +423,16 @@ final class SettingsBlockingRulesViewModel {
         }
     }
 
-    private func applyConfirmed(_ mutation: Mutation) {
+    private func finishRelationshipWrite() {
+        writingRelationship?.finishMutation()
+        writingRelationship = nil
+    }
+
+    private func applyConfirmed(_ mutation: Mutation, user: UserRelationship?) {
         guard let previous = state.value else { return }
+        pending = nil
+        if category == .block { user?.setBlocked(!mutation.removing) }
+        if category == .hide { user?.setHidden(!mutation.removing) }
         countEstimate = max(0, previous.total + (mutation.removing ? -1 : 1))
         if mutation.removing {
             additions.removeValue(forKey: mutation.target)
@@ -491,6 +522,7 @@ final class SettingsBlockingRulesViewModel {
 
     func disappear() {
         operationTask?.cancel()
+        finishRelationshipWrite()
         lookupTask?.cancel()
         operationTask = nil
         lookupTask = nil

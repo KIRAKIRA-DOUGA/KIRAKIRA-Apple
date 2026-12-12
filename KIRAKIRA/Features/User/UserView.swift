@@ -7,6 +7,7 @@ struct UserView: View {
     @Environment(\.presentLogin) private var presentLogin
     @Environment(AppServices.self) private var services
     @State private var viewModel = UserProfileViewModel()
+    @State private var reloadID: UUID?
     @State private var avatarTransitionSource = ZoomTransitionSource()
 
     @State private var showingView: UserViewTab = .videos
@@ -38,16 +39,21 @@ struct UserView: View {
                 }
             }
         }
-        .task(id: UserProfileLoadKey(uid: resolvedUID, sessionID: services.auth.session.snapshot.id)) {
+        .task(id: UserProfileLoadKey(uid: resolvedUID, sessionID: services.auth.session.snapshot.id, reloadID: reloadID)) {
             guard let resolvedUID else { return }
             await load(uid: resolvedUID)
         }
+        .onChange(of: viewModel.isBlocked) { wasBlocked, isBlocked in
+            // The blocked response may have contained no profile. Unblocking can also
+            // happen in Settings in another scene, not just through this view's button.
+            if wasBlocked, !isBlocked, viewModel.loadedSessionID == services.auth.session.sessionID,
+               viewModel.uid == resolvedUID {
+                reloadID = UUID()
+            }
+        }
         .sheet(
             isPresented: $isShowingEditProfile,
-            onDismiss: {
-                guard let resolvedUID else { return }
-                Task { await load(uid: resolvedUID) }
-            }
+            onDismiss: { reloadID = UUID() }
         ) {
             SettingsView(initialDestination: .profile)
         }
@@ -435,13 +441,7 @@ struct UserView: View {
 
     private func toggleBlock() async {
         guard let resolvedUID else { return }
-        let snapshot = services.auth.session.snapshot
         await services.relationships.toggleBlock(uid: resolvedUID)
-        guard services.auth.session.snapshot.id == snapshot.id else { return }
-        let relationship = services.relationships.relationship(for: resolvedUID)
-        if !relationship.isBlocked, relationship.errorMessage == nil {
-            await load(uid: resolvedUID)
-        }
     }
 
     private func toggleHidden() async {

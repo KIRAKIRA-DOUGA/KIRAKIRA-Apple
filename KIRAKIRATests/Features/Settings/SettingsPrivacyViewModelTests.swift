@@ -443,17 +443,93 @@ struct SettingsPrivacyViewModelTests {
         #expect(model.confirmationPending)
         #expect(!model.editable)
         model.selectAll(.following)
-        await model.load()
+        model.retryConfirmation()
+        model.retryConfirmation()
+        await model.waitForSave()
         #expect(model.showConfirmationError)
         #expect(model.confirmationPending)
         #expect(model.message == nil)
         #expect(service.loadCount == 3)
         #expect(service.savedValues.count == 1)
         service.loadHandler = { _ in PrivacyTestSupport.settings(visibility: .private) }
-        await model.load()
+        model.retryConfirmation()
+        await model.waitForSave()
         #expect(!model.showConfirmationError)
         #expect(model.saveSucceeded)
         #expect(model.editable)
+        #expect(service.loadCount == 4)
+        #expect(service.savedValues.count == 1)
+    }
+
+    @Test
+    func leavingCancelsQueuedAndInFlightConfirmationRetries() async throws {
+        let service = MockPrivacyService()
+        let model = SettingsPrivacyViewModel(service: service, session: MockPrivacySession())
+        await model.load()
+        service.saveHandler = { _, _, _ in .unconfirmed }
+        service.loadHandler = { _ in throw URLError(.timedOut) }
+        model.selectAll(.private)
+        await model.waitForSave()
+
+        model.retryConfirmation()
+        let queued = try #require(model.saveTask)
+        model.disappear()
+        await queued.value
+        #expect(queued.isCancelled)
+        #expect(service.loadCount == 2)
+        #expect(model.confirmationPending)
+
+        let oldGate = PrivacyAsyncGate<PrivacySettings>()
+        service.loadHandler = { _ in try await oldGate.value() }
+        model.retryConfirmation()
+        let old = try #require(model.saveTask)
+        await oldGate.waitUntilStarted()
+        model.disappear()
+        #expect(old.isCancelled)
+        #expect(!model.isConfirmingSave)
+        let newGate = PrivacyAsyncGate<PrivacySettings>()
+        service.loadHandler = { _ in try await newGate.value() }
+        model.retryConfirmation()
+        await newGate.waitUntilStarted()
+        oldGate.resume(.success(PrivacyTestSupport.settings(visibility: .private)))
+        await old.value
+        #expect(model.isConfirmingSave && !model.isSaving)
+        #expect(model.saveTask != nil)
+        #expect(!model.saveSucceeded && !model.showConfirmationError)
+        newGate.resume(.success(PrivacyTestSupport.settings(visibility: .following)))
+        await model.waitForSave()
+        #expect(model.uniformVisibility == .following)
+        #expect(model.editable && !model.saveSucceeded)
+        #expect(service.loadCount == 4)
+        #expect(service.savedValues.count == 1)
+    }
+
+    @Test
+    func sessionChangeCancelsButtonRetryAndDiscardsItsFeedback() async throws {
+        let service = MockPrivacyService()
+        let session = MockPrivacySession()
+        let model = SettingsPrivacyViewModel(service: service, session: session)
+        await model.load()
+        service.saveHandler = { _, _, _ in .unconfirmed }
+        service.loadHandler = { _ in throw URLError(.timedOut) }
+        model.selectAll(.private)
+        await model.waitForSave()
+        let gate = PrivacyAsyncGate<PrivacySettings>()
+        service.loadHandler = { _ in try await gate.value() }
+        model.retryConfirmation()
+        let retry = try #require(model.saveTask)
+        await gate.waitUntilStarted()
+        session.transition(to: PrivacyTestSupport.credentials(uid: 2, uuid: "test-session-b"))
+        model.synchronizeSession()
+        #expect(retry.isCancelled)
+        service.loadHandler = { _ in PrivacyTestSupport.settings(uid: 2, visibility: .following) }
+        await model.load()
+        gate.resume(.failure(URLError(.timedOut)))
+        await retry.value
+        #expect(model.state.value?.uid == 2)
+        #expect(!model.showConfirmationError && !model.confirmationPending)
+        #expect(model.message == nil)
+        #expect(service.loadCount == 4)
         #expect(service.savedValues.count == 1)
     }
 

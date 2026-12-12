@@ -11,7 +11,7 @@ final class MockBlockingTransport: BlockingSettingsTransport {
     var listResponse: BlockingListResponseDTO?
     var mutationResponse: BlockingMutationResponseDTO?
     var userResponse: BlockingUserResponseDTO?
-    var tagResponse: BlockingTagSearchResponseDTO?
+    var tagResponse: VideoTagSearchResponseDTO?
     var error: Error?
     private(set) var loads = 0
     private(set) var writes: [Write] = []
@@ -40,7 +40,7 @@ final class MockBlockingTransport: BlockingSettingsTransport {
         guard let userResponse else { throw BlockingSettingsError.invalidResponse }
         return userResponse
     }
-    func searchTags(query: String, credentials: Credentials) async throws -> BlockingTagSearchResponseDTO {
+    func searchTags(query: String, credentials: Credentials) async throws -> VideoTagSearchResponseDTO {
         searches += 1
         if let error { throw error }
         guard let tagResponse else { throw BlockingSettingsError.invalidResponse }

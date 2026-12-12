@@ -207,7 +207,7 @@ struct SettingsBlockingRulesViewModelTests {
 
     func tagSearchRequiresSelectionAndOnlyAcceptsReturnedTags() async {
         let service = MockBlockingService()
-        let found = BlockingTag(tagId: 42, tagNameList: [])
+        let found = VideoTag(tagId: 42, tagNameList: [])
         service.searchHandler = { _, _ in [found] }
         let model = makeModel(service, category: .tag)
         await model.load()
@@ -215,7 +215,7 @@ struct SettingsBlockingRulesViewModelTests {
         await model.waitForOperations()
         #expect(service.searchQueries == ["tag query"])
         #expect(service.writes.isEmpty)
-        model.selectTag(BlockingTag(tagId: 99, tagNameList: []))
+        model.selectTag(VideoTag(tagId: 99, tagNameList: []))
         #expect(service.writes.isEmpty)
         model.selectTag(found)
         await model.waitForOperations()
@@ -556,6 +556,131 @@ struct SettingsBlockingRulesViewModelTests {
 
     @Test
 
+    func confirmedUserRulesUpdateSharedRelationshipWithoutAnotherWrite() async throws {
+        for category in [BlockingRuleCategory.block, .hide] {
+            let api = ControlledRelationshipAPI()
+            let session = AuthSession(credentials: BlockingTestSupport.credentials)
+            let relationships = RelationshipStore(apiService: api, session: session)
+            let user = relationships.relationship(for: 42)
+            relationships.seedUploader(uid: 42, isFollowing: true, isSelf: false, session: session.snapshot)
+            let oldRevision = user.revision
+            let service = MockBlockingService()
+            let overview = SettingsBlockingViewModel(service: service, session: session, relationships: relationships)
+            let model = overview.rulesModel(for: category)
+            await model.load()
+            add("42", to: model)
+            await model.waitForOperations()
+            model.submitEditor()
+            #expect(user.isLoading)
+            await model.waitForOperations()
+            #expect(!user.isLoading)
+            #expect(user.isBlocked == (category == .block))
+            #expect(user.isHidden == (category == .hide))
+            #expect(user.isFollowing == (category == .hide))
+            #expect(user.revision > oldRevision)
+            let added = try #require(model.state.value?.entries.first)
+
+            // The stale sync omitted the addition. A full empty snapshot now confirms
+            // the reverse operation and must retire that local addition as well.
+            service.changeHandler = { _, _, _, _ in .unconfirmed }
+            model.remove(added)
+            await model.waitForOperations()
+            #expect(!user.isBlocked && !user.isHidden)
+            #expect(model.successID != nil)
+            #expect(model.state.value?.entries == [])
+            #expect(model.state.value?.total == 0)
+            #expect(service.reads.map(\.page) == [1, 1, 0])
+            #expect(service.writes.map(\.removing) == [false, true])
+            #expect(await api.requestCount == 0)
+        }
+    }
+
+    @Test
+    func confirmedReadditionRetiresStaleRemovalOverlay() async {
+        let service = MockBlockingService()
+        let original = rule("repeat")
+        service.loadHandler = { _, page, _, _ in self.page([original], number: page) }
+        let model = makeModel(service)
+        await model.load()
+        model.remove(original)
+        await model.waitForOperations()
+        #expect(model.state.value?.entries == [])
+        service.changeHandler = { _, _, _, _ in .unconfirmed }
+        add("repeat", to: model)
+        await model.waitForOperations()
+        #expect(model.state.value?.entries == [original])
+        #expect(model.state.value?.total == 1)
+        #expect(model.successID != nil)
+        #expect(model.editor == nil)
+        #expect(service.reads.map(\.page) == [1, 1, 0])
+        #expect(service.writes.count == 2)
+    }
+
+    @Test
+    func rejectedAndUnresolvedRulesDoNotPublishUntilConfirmed() async {
+        let session = AuthSession(credentials: BlockingTestSupport.credentials)
+        let relationships = RelationshipStore(apiService: ControlledRelationshipAPI(), session: session)
+        let user = relationships.relationship(for: 42)
+        let service = MockBlockingService()
+        let model = SettingsBlockingRulesViewModel(
+            category: .hide, service: service, session: session, relationships: relationships
+        )
+        await model.load()
+        add("42", to: model)
+        await model.waitForOperations()
+        service.changeHandler = { _, _, _, _ in throw BlockingSettingsError.rejected }
+        model.submitEditor()
+        await model.waitForOperations()
+        #expect(!user.isHidden && !user.isLoading)
+        service.changeHandler = { _, _, _, _ in .unconfirmed }
+        model.submitEditor()
+        await model.waitForOperations()
+        #expect(model.showConfirmationError)
+        #expect(!user.isHidden && !user.isLoading)
+
+        let hidden = rule("server-uuid", category: .hide, uid: 42)
+        service.loadHandler = { _, page, _, _ in self.page([hidden], number: page) }
+        model.retryConfirmation()
+        await model.waitForOperations()
+        #expect(user.isHidden)
+        relationships.seedUploader(uid: 42, isFollowing: true, isSelf: false, session: session.snapshot)
+        #expect(user.isFollowing)
+        #expect(service.writes.count == 2)
+        #expect(service.reads.map(\.page) == [1, 0, 0])
+    }
+
+    @Test
+    func sessionTransitionReleasesSharedRelationshipAndDiscardsLateWrite() async {
+        let session = AuthSession(credentials: BlockingTestSupport.credentials)
+        let relationships = RelationshipStore(apiService: ControlledRelationshipAPI(), session: session)
+        let user = relationships.relationship(for: 42)
+        let service = MockBlockingService()
+        let gate = BlockingAsyncGate<BlockingMutationResult>()
+        service.changeHandler = { _, _, _, _ in try await gate.value() }
+        let model = SettingsBlockingRulesViewModel(
+            category: .block, service: service, session: session, relationships: relationships
+        )
+        await model.load()
+        add("42", to: model)
+        await model.waitForOperations()
+        model.submitEditor()
+        await gate.waitUntilStarted()
+        #expect(user.isLoading)
+        let transition = Task {
+            session.activate(BlockingTestSupport.credentials)
+            model.synchronizeSession()
+            #expect(!user.isLoading)
+            gate.resume(.success(.confirmed))
+        }
+        await model.waitForOperations()
+        await transition.value
+        await model.load()
+        #expect(!user.isBlocked)
+        #expect(!relationships.relationship(for: 42).isBlocked)
+        #expect(service.writes.count == 1)
+    }
+
+    @Test
     func definiteRejectionDoesNotReadOrLeavePending() async {
         let service = MockBlockingService()
         service.changeHandler = { _, _, _, _ in throw BlockingSettingsError.rejected }
@@ -567,6 +692,7 @@ struct SettingsBlockingRulesViewModelTests {
         #expect(model.successID == nil)
         #expect(!model.showConfirmationError)
         #expect(model.canAdd)
+        #expect(!model.canLoadMore)
         #expect(service.reads.map(\.page) == [1])
         #expect(service.writes.count == 1)
     }
@@ -828,7 +954,7 @@ struct SettingsBlockingRulesViewModelTests {
     @Test
 
     func closingEditorDiscardsLateTagSearch() async {
-        let gate = BlockingAsyncGate<[BlockingTag]>()
+        let gate = BlockingAsyncGate<[VideoTag]>()
         let service = MockBlockingService()
         service.searchHandler = { _, _ in try await gate.value() }
         let model = makeModel(service, category: .tag)
@@ -839,7 +965,7 @@ struct SettingsBlockingRulesViewModelTests {
             model.closeEditor()
             model.openEditor()
             model.inputChanged("new query")
-            gate.resume(.success([BlockingTag(tagId: 42, tagNameList: [])]))
+            gate.resume(.success([VideoTag(tagId: 42, tagNameList: [])]))
         }
         await model.waitForOperations()
         await controller.value

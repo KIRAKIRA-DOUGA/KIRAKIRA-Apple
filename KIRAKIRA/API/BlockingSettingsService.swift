@@ -41,7 +41,7 @@ protocol BlockingSettingsServiceProtocol {
     func load(category: BlockingRuleCategory, page: Int, pageSize: Int, credentials: Credentials) async throws -> BlockingRulePage
     func change(category: BlockingRuleCategory, target: String, removing: Bool, credentials: Credentials) async throws -> BlockingMutationResult
     func lookupUser(uid: Int, credentials: Credentials) async throws -> BlockingUser
-    func searchTags(query: String, credentials: Credentials) async throws -> [BlockingTag]
+    func searchTags(query: String, credentials: Credentials) async throws -> [VideoTag]
 }
 
 struct BlockingSettingsService: BlockingSettingsServiceProtocol {
@@ -109,7 +109,7 @@ struct BlockingSettingsService: BlockingSettingsServiceProtocol {
         }
     }
 
-    func searchTags(query: String, credentials: Credentials) async throws -> [BlockingTag] {
+    func searchTags(query: String, credentials: Credentials) async throws -> [VideoTag] {
         guard BlockingInput.isValidText(query) else { throw BlockingSettingsError.invalidInput }
         return try await read {
             let response = try await transport.searchTags(query: query, credentials: credentials)
@@ -140,15 +140,10 @@ struct BlockingSettingsService: BlockingSettingsServiceProtocol {
     }
 
     private static func isDefiniteRejection(_ error: Error) -> Bool {
-        if let error = error as? BlockingSettingsError { return error != .invalidResponse }
-        if case APIError.invalidURL = error { return true }
-        if case APIError.requestFailed(let underlying) = error { return isDefiniteRejection(underlying) }
-        if error is EncodingError { return true }
-        if case APIError.httpError(let status) = error { return (400..<500).contains(status) && status != 408 }
-        if let error = error as? URLError {
-            return [.badURL, .unsupportedURL, .notConnectedToInternet, .cannotFindHost, .dnsLookupFailed].contains(error.code)
+        APIError.isDefiniteWriteRejection(error) { error in
+            guard let error = error as? BlockingSettingsError else { return false }
+            return error != .invalidResponse
         }
-        return false
     }
 }
 
@@ -157,7 +152,7 @@ protocol BlockingSettingsTransport {
     func load(category: BlockingRuleCategory, page: Int, pageSize: Int, credentials: Credentials) async throws -> BlockingListResponseDTO
     func change(category: BlockingRuleCategory, target: String, removing: Bool, credentials: Credentials) async throws -> BlockingMutationResponseDTO
     func lookupUser(uid: Int, credentials: Credentials) async throws -> BlockingUserResponseDTO
-    func searchTags(query: String, credentials: Credentials) async throws -> BlockingTagSearchResponseDTO
+    func searchTags(query: String, credentials: Credentials) async throws -> VideoTagSearchResponseDTO
 }
 
 struct APIBlockingSettingsTransport: BlockingSettingsTransport {
@@ -186,8 +181,8 @@ struct APIBlockingSettingsTransport: BlockingSettingsTransport {
         try Task.checkCancellation()
         return try await apiService.request(.getBlockingUserInfo(uid: uid), credentials: credentials)
     }
-    func searchTags(query: String, credentials: Credentials) async throws -> BlockingTagSearchResponseDTO {
+    func searchTags(query: String, credentials: Credentials) async throws -> VideoTagSearchResponseDTO {
         try Task.checkCancellation()
-        return try await apiService.request(.searchBlockingTags(query: query), credentials: credentials)
+        return try await apiService.request(.searchVideoTags(query: query), credentials: credentials)
     }
 }

@@ -131,7 +131,7 @@ private final class BlockingPreviewSession: BlockingSessionProviding {
 
 private final class BlockingPreviewService: BlockingSettingsServiceProtocol {
     private var rules: [BlockingRuleCategory: [BlockingRule]]
-    private var tags: [String: BlockingTag] = [:]
+    private var tags: [String: VideoTag] = [:]
 
     init(rules: [BlockingRule]) {
         self.rules = Dictionary(grouping: rules, by: \.category)
@@ -165,11 +165,11 @@ private final class BlockingPreviewService: BlockingSettingsServiceProtocol {
         return previewUser(uid)
     }
 
-    func searchTags(query: String, credentials: Credentials) async throws -> [BlockingTag] {
+    func searchTags(query: String, credentials: Credentials) async throws -> [VideoTag] {
         try await Task.sleep(for: .milliseconds(400))
         try Task.checkCancellation()
         if let tag = tags[query] { return [tag] }
-        let tag = BlockingTag(tagId: tags.count + 1, tagNameList: [
+        let tag = VideoTag(tagId: tags.count + 1, tagNameList: [
             .init(lang: "und", tagName: [.init(name: query, isDefault: true, isOriginalTagName: true)]),
         ])
         tags[query] = tag

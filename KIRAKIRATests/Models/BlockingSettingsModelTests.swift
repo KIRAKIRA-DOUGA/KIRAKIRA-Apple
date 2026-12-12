@@ -86,8 +86,25 @@ struct BlockingSettingsModelTests {
     }
 
     @Test
+    func blockedTagsAcceptOptionalFlagsAndUseVideoTagLocales() throws {
+        var entry = BlockingTestSupport.entry(.tag, value: "42")
+        entry["tag"] = [
+            "tagId": 42,
+            "tagNameList": [
+                ["lang": "zht", "tagName": [["name": "標籤"]]],
+                ["lang": "zhs", "tagName": [["name": "标签", "isDefault": true]]],
+            ],
+        ] as [String: Any]
+        let page = try BlockingTestSupport.list([entry], count: 1).validated(category: .tag, page: 1)
+        let tag = try #require(page.entries.first?.tag)
+        #expect(tag.displayName(locale: Locale(identifier: "zh-Hans")) == "标签")
+        #expect(tag.displayName(locale: Locale(identifier: "zh-Hant")) == "標籤")
+        #expect(tag.originalName == nil)
+    }
+
+    @Test
     func tagNamesPreserveWireShapeAndChooseLocaleAndOriginal() throws {
-        let tag: BlockingTag = try BlockingTestSupport.decode([
+        let tag: VideoTag = try BlockingTestSupport.decode([
             "tagId": 42,
             "tagNameList": [
                 ["lang": "en", "tagName": [["name": "English", "isDefault": true, "isOriginalTagName": false]]],
@@ -95,9 +112,9 @@ struct BlockingSettingsModelTests {
             ]
         ])
         #expect(tag.displayName(locale: Locale(identifier: "en_US")) == "English")
-        #expect(tag.displayName(locale: Locale(identifier: "fr_FR")) == "原名")
+        #expect(tag.displayName(locale: Locale(identifier: "fr_FR")) == "English")
         #expect(tag.originalName == "原名")
-        #expect(try JSONDecoder().decode(BlockingTag.self, from: JSONEncoder().encode(tag)) == tag)
+        #expect(try JSONDecoder().decode(VideoTag.self, from: JSONEncoder().encode(tag)) == tag)
     }
 
     @Test

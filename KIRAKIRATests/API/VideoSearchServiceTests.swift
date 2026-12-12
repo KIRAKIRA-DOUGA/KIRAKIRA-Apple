@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct VideoSearchServiceTests {
     @Test
-    func keywordSearchEndpointEncodesQueryAndSearchBlockingTagsPathIsUnchanged() throws {
+    func searchEndpointsEncodeQueryAndUseExpectedPaths() throws {
         let baseURL = "https://rosales.kirakira.moe"
         let query = "a&b=#?+ 中文/%"
 
@@ -19,16 +19,12 @@ struct VideoSearchServiceTests {
         #expect(parsed.fragment == nil)
         #expect(request.httpMethod == "GET")
 
-        let tagRequest = try Endpoint.searchBlockingTags(query: query).makeURLRequest(baseURL: baseURL)
+        let tagRequest = try Endpoint.searchVideoTags(query: query).makeURLRequest(baseURL: baseURL)
         let tagURL = try #require(tagRequest.url)
         let tagParsed = try #require(URLComponents(url: tagURL, resolvingAgainstBaseURL: false))
         #expect(tagParsed.path == "/video/tag/search")
         #expect(tagParsed.queryItems == [URLQueryItem(name: "tagName", value: query)])
         #expect(tagRequest.httpMethod == "GET")
-
-        let suggestionRequest = try Endpoint.searchVideoTags(query: query).makeURLRequest(baseURL: baseURL)
-        #expect(suggestionRequest.url?.path == tagURL.path)
-        #expect(suggestionRequest.httpMethod == "GET")
 
         let byTagsRequest = try Endpoint.searchVideosByTags(SearchVideosByTagsRequestDTO(tagId: [1]))
             .makeURLRequest(baseURL: baseURL)

@@ -31,6 +31,7 @@ final class SettingsPrivacyViewModel {
 
     private let service: any PrivacySettingsServiceProtocol
     private let session: any PrivacySessionProviding
+    // Own button-initiated work, including read-only retries of an uncertain save.
     @ObservationIgnored private(set) var saveTask: Task<Void, Never>?
 
     // Identity leases protect lifecycle cancellation (including disappear/reappear in one session).
@@ -129,6 +130,22 @@ final class SettingsPrivacyViewModel {
             } else {
                 state = .error(error.localizedDescription)
             }
+        }
+    }
+
+    func retryConfirmation() {
+        guard isCurrentSession, isSignedIn, confirmationPending, !busy, saveTask == nil else { return }
+        let expected = session.sessionID
+        let operation = Operation()
+        saveOperation = operation
+        saveTask = Task { [weak self] in
+            guard let self, self.current(expected), self.saveOperation === operation else { return }
+            if self.confirmationPending, !Task.isCancelled {
+                await self.load()
+            }
+            guard self.current(expected), self.saveOperation === operation else { return }
+            self.saveOperation = nil
+            self.saveTask = nil
         }
     }
 

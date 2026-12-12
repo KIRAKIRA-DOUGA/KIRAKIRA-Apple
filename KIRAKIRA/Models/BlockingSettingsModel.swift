@@ -15,7 +15,7 @@ nonisolated struct BlockingRule: Identifiable, Equatable, Sendable {
     let username: String?
     let userNickname: String?
     let avatar: String?
-    let tag: BlockingTag?
+    let tag: VideoTag?
 
     var id: String { "\(category.rawValue):\(value)" }
     var target: String? {
@@ -34,7 +34,7 @@ nonisolated struct BlockingRule: Identifiable, Equatable, Sendable {
     }
 
     init(category: BlockingRuleCategory, value: String, createdAt: Date, uid: Int? = nil,
-         username: String? = nil, userNickname: String? = nil, avatar: String? = nil, tag: BlockingTag? = nil) {
+         username: String? = nil, userNickname: String? = nil, avatar: String? = nil, tag: VideoTag? = nil) {
         self.category = category
         self.value = value
         self.createdAt = createdAt
@@ -50,37 +50,6 @@ nonisolated struct BlockingRulePage: Equatable, Sendable {
     let entries: [BlockingRule]
     let total: Int
     let page: Int
-}
-
-nonisolated struct BlockingTag: Identifiable, Equatable, Sendable, Codable {
-    struct LocalizedNames: Equatable, Sendable, Codable {
-        let lang: String
-        let tagName: [Name]
-    }
-    struct Name: Equatable, Sendable, Codable {
-        let name: String
-        let isDefault: Bool
-        let isOriginalTagName: Bool
-    }
-
-    let tagId: Int
-    let tagNameList: [LocalizedNames]
-    var id: Int { tagId }
-    var originalName: String? {
-        tagNameList.flatMap(\.tagName).first { $0.isOriginalTagName && !$0.name.isEmpty }?.name
-    }
-
-    func displayName(locale: Locale) -> String {
-        let identifier = locale.identifier.replacingOccurrences(of: "_", with: "-").lowercased()
-        let language = locale.language.languageCode?.identifier.lowercased()
-        let exact = tagNameList.first { $0.lang.replacingOccurrences(of: "_", with: "-").lowercased() == identifier }
-        let matching = exact ?? tagNameList.first {
-            $0.lang.lowercased().split(separator: "-").first.map(String.init) == language
-        }
-        let names = matching?.tagName.filter { !$0.name.isEmpty } ?? []
-        return names.first(where: \.isDefault)?.name ?? names.first?.name ?? originalName
-            ?? tagNameList.flatMap(\.tagName).first { !$0.name.isEmpty }?.name ?? String(tagId)
-    }
 }
 
 nonisolated struct BlockingUser: Equatable, Sendable {
@@ -125,7 +94,7 @@ nonisolated struct BlockingListResponseDTO: Decodable, Sendable {
         let username: String?
         let userNickname: String?
         let avatar: String?
-        let tag: BlockingTag?
+        let tag: VideoTag?
     }
     let success: Bool
     let message: String?
@@ -184,12 +153,6 @@ nonisolated struct BlockingUserResponseDTO: Decodable, Sendable {
         if let responseUID = result?.uid, responseUID != uid { throw BlockingSettingsError.invalidResponse }
         return BlockingUser(uid: uid, username: result?.username, userNickname: result?.userNickname, avatar: result?.avatar)
     }
-}
-
-nonisolated struct BlockingTagSearchResponseDTO: Decodable, Sendable {
-    let success: Bool
-    let message: String?
-    let result: [BlockingTag]?
 }
 
 nonisolated struct BlockingChangeRequestDTO: Encodable, Equatable, Sendable {

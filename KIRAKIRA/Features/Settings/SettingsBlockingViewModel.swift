@@ -24,19 +24,22 @@ final class SettingsBlockingViewModel {
     @ObservationIgnored private var rules: [BlockingRuleCategory: SettingsBlockingRulesViewModel] = [:]
     private var lease: UUID?
 
-    init(service: any BlockingSettingsServiceProtocol, session: any BlockingSessionProviding) {
+    init(service: any BlockingSettingsServiceProtocol, session: any BlockingSessionProviding,
+         relationships: RelationshipStore? = nil) {
         self.service = service
         self.session = session
         rules = Dictionary(uniqueKeysWithValues: BlockingRuleCategory.allCases.map { category in
-            let model = SettingsBlockingRulesViewModel(category: category, service: service, session: session) { [weak self] in
+            let model = SettingsBlockingRulesViewModel(
+                category: category, service: service, session: session, relationships: relationships
+            ) { [weak self] in
                 self?.invalidateAuthorization()
             }
             return (category, model)
         })
     }
 
-    convenience init(apiService: any APIServiceProtocol, session: AuthSession) {
-        self.init(service: BlockingSettingsService(apiService: apiService), session: session)
+    convenience init(apiService: any APIServiceProtocol, session: AuthSession, relationships: RelationshipStore) {
+        self.init(service: BlockingSettingsService(apiService: apiService), session: session, relationships: relationships)
     }
 
     var sessionID: UUID { session.sessionID }

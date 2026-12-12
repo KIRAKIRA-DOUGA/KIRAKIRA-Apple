@@ -25,6 +25,24 @@ nonisolated enum APIError: Error, LocalizedError, Equatable {
         }
     }
 
+    /// A missing response, timeout or server error is not evidence that a write failed.
+    /// Each service still decides which of its own business errors are rejections.
+    static func isDefiniteWriteRejection(_ error: Error, businessRejection: (Error) -> Bool) -> Bool {
+        switch error {
+        case APIError.requestFailed(let underlying):
+            return isDefiniteWriteRejection(underlying, businessRejection: businessRejection)
+        case APIError.invalidURL, is EncodingError:
+            return true
+        case APIError.httpError(let status):
+            return (400..<500).contains(status) && status != 408
+        case let urlError as URLError:
+            return [.badURL, .unsupportedURL, .notConnectedToInternet, .cannotFindHost, .dnsLookupFailed]
+                .contains(urlError.code)
+        default:
+            return businessRejection(error)
+        }
+    }
+
     static func == (lhs: Self, rhs: Self) -> Bool {
         switch (lhs, rhs) {
         case (.invalidURL, .invalidURL),
