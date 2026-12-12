@@ -2,7 +2,8 @@ import Foundation
 import os
 
 nonisolated struct GetVideoByKvidResponseDTO: Codable, Equatable {
-    let video: VideoItem
+    let success: Bool
+    let video: VideoItem?
     let isBlocked: Bool
     let isBlockedByOther: Bool
     let isHidden: Bool

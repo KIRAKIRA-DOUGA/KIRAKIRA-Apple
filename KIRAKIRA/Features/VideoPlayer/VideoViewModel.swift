@@ -3,11 +3,11 @@ import Foundation
 @MainActor
 @Observable
 final class VideoViewModel {
-    private var storedState: LoadingState<GetVideoByKvidResponseDTO> = .idle
+    private var storedState: LoadingState<VideoItem> = .idle
     private var session: AuthSession?
     private var loadedSessionID: UUID?
 
-    var state: LoadingState<GetVideoByKvidResponseDTO> {
+    var state: LoadingState<VideoItem> {
         guard session?.snapshot.id == loadedSessionID else { return .idle }
         return storedState
     }
@@ -26,7 +26,14 @@ final class VideoViewModel {
             )
             try Task.checkCancellation()
             guard session.snapshot.id == snapshot.id else { return }
-            storedState = .success(response)
+            if response.success, response.isBlocked {
+                // The server deliberately omits the video when we blocked its uploader.
+                storedState = .empty
+            } else if response.success, let video = response.video {
+                storedState = .success(video)
+            } else {
+                storedState = .error(String(localized: .errorRequestFailed))
+            }
         } catch is CancellationError {
             guard session.snapshot.id == snapshot.id else { return }
             storedState.cancelLoading()

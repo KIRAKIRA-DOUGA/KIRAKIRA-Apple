@@ -149,12 +149,6 @@ struct MainView: View {
             reconcileTabSelection(for: newSizeClass)
         }
         .environment(
-            \.openVideo,
-            OpenVideoAction(id: animationNamespace) { presentation in
-                presentedVideo = presentation
-            }
-        )
-        .environment(
             \.presentLogin,
             PresentLoginAction(id: animationNamespace) {
                 isShowingLogin = true
@@ -167,17 +161,26 @@ struct MainView: View {
             }
         )
         .fullScreenCover(item: $presentedVideo) { presentation in
-            VideoDetailView(
+            let detail = VideoDetailView(
                 videoId: presentation.videoId,
                 animationNamespace: animationNamespace
             )
             // Opening another video from inside the player (e.g. a tag page) starts a fresh player.
             .id(presentation.videoId)
-            .navigationTransition(
-                .zoom(sourceID: presentation.transitionSource, in: animationNamespace)
-            )
             .interactiveDismissDisabled()
+
+            if case .video = presentation.transitionSource {
+                detail.navigationTransition(.zoom(sourceID: presentation.transitionSource, in: animationNamespace))
+            } else {
+                detail
+            }
         }
+        .environment(
+            \.openVideo,
+            OpenVideoAction(id: animationNamespace) { presentation in
+                presentedVideo = presentation
+            }
+        )
         .sheet(isPresented: $isShowingSettings) {
             SettingsView()
         }

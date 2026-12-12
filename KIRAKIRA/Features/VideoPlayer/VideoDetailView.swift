@@ -50,14 +50,13 @@ struct VideoDetailView: View {
     }
 
     private var uploaderRelationship: UserRelationship? {
-        guard let uid = viewModel.state.value?.video.uploaderInfo?.uid else { return nil }
+        guard let uid = viewModel.state.value?.uploaderInfo?.uid else { return nil }
         return services.relationships.relationship(for: uid)
     }
 
     var body: some View {
         NavigationStack {
             videoContent
-                .environment(\.isInsideVideoPlayer, true)
                 .task(id: UserProfileLoadKey(uid: videoId, sessionID: services.auth.session.snapshot.id)) {
                     await loadVideoSession()
                 }
@@ -91,11 +90,10 @@ struct VideoDetailView: View {
                 .toolbarBackground(.black, for: .statusBar)
                 .toolbarBackgroundVisibility(usesBlackStatusBar ? .visible : .hidden, for: .statusBar)
                 .sheet(isPresented: $isShowingDetailsSheet) {
-                    if let video = viewModel.state.value?.video {
+                    if let video = viewModel.state.value {
                         NavigationStack {
                             tabs(for: video, showsInfoTab: true)
                         }
-                        .environment(\.isInsideVideoPlayer, true)
                         .presentationDetents([.medium, .large])
                     }
                 }
@@ -123,6 +121,7 @@ struct VideoDetailView: View {
                     Text(uploaderRelationship?.errorMessage ?? String(localized: .errorRequestFailed))
                 }
         }
+        .environment(\.isInsideVideoPlayer, true)
         .modifier(
             VideoDetailLayoutObserver(
                 hasDeviceHinge: $hasDeviceHinge,
@@ -134,7 +133,7 @@ struct VideoDetailView: View {
 
     private var videoContent: some View {
         Group {
-            if let video = viewModel.state.value?.video {
+            if let video = viewModel.state.value {
                 layout(for: video)
                     .transition(.opacity)
             } else {
@@ -147,6 +146,9 @@ struct VideoDetailView: View {
                 LoadingView()
             case .error(let message):
                 ErrorView(errorMessage: message)
+                    .refreshable { await loadVideoSession() }
+            case .empty:
+                ContentUnavailableView(.userBlockedStatus, systemImage: "nosign")
             default:
                 EmptyView()
             }

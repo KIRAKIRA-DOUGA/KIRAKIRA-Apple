@@ -14,25 +14,26 @@ struct VideoModelTests {
                 "tagName": [["name": "示例标签", "isDefault": true]],
             ]],
         ]])
-        #expect(response.video.videoId == 7)
-        #expect(response.video.title == "Example video")
-        #expect(response.video.videoPart.first?.link == "https://example.invalid/example.mpd")
-        #expect(response.video.description == "Example description")
-        #expect(response.video.videoCategory == "other")
-        #expect(response.video.copyright == "original")
+        let video = try #require(response.video)
+        #expect(video.videoId == 7)
+        #expect(video.title == "Example video")
+        #expect(video.videoPart.first?.link == "https://example.invalid/example.mpd")
+        #expect(video.description == "Example description")
+        #expect(video.videoCategory == "other")
+        #expect(video.copyright == "original")
         #expect(!response.isBlocked)
         #expect(!response.isBlockedByOther)
         #expect(!response.isHidden)
-        #expect(response.video.videoTagList?.first?.tagId == 42)
-        #expect(response.video.tags.first?.displayName(locale: Locale(identifier: "zh-Hans")) == "示例标签")
+        #expect(video.videoTagList?.first?.tagId == 42)
+        #expect(video.tags.first?.displayName(locale: Locale(identifier: "zh-Hans")) == "示例标签")
     }
 
     @Test
     func missingNullAndEmptyTagsRemainCompatible() throws {
-        #expect(try decode().video.videoTagList == nil)
-        #expect(try decode(tags: NSNull()).video.videoTagList == nil)
+        #expect(try decode().video?.videoTagList == nil)
+        #expect(try decode(tags: NSNull()).video?.videoTagList == nil)
         for response in [try decode(), try decode(tags: NSNull()), try decode(tags: [])] {
-            #expect(response.video.tags.isEmpty)
+            #expect(try #require(response.video).tags.isEmpty)
         }
     }
 
@@ -46,9 +47,10 @@ struct VideoModelTests {
             ["tagId": -1],
             ["tagId": 5],
         ])
-        #expect(response.video.videoTagList?.count == 6)
-        #expect(response.video.tags.map(\.id) == [9, 2, 5])
-        #expect(response.video.tags.first?.displayName(locale: Locale(identifier: "en")) == "First")
+        let video = try #require(response.video)
+        #expect(video.videoTagList?.count == 6)
+        #expect(video.tags.map(\.id) == [9, 2, 5])
+        #expect(video.tags.first?.displayName(locale: Locale(identifier: "en")) == "First")
     }
 
     @Test
@@ -78,6 +80,7 @@ struct VideoModelTests {
         ]
         video["videoTagList"] = tags
         let data = try JSONSerialization.data(withJSONObject: [
+            "success": true,
             "video": video,
             "isBlocked": false,
             "isBlockedByOther": false,
