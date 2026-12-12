@@ -13,14 +13,26 @@ extension AuthSession: SearchSessionProviding {
 @MainActor
 @Observable
 final class SearchViewModel {
-    var query = ""
-    var scope: SearchMode = .keyword
+    var query = "" {
+        didSet {
+            guard query != oldValue else { return }
+            if scope == .tag {
+                invalidateSuggestions()
+            } else if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                clearResults()
+            }
+        }
+    }
+    var scope: SearchMode = .keyword {
+        didSet { if scope != oldValue { invalidateSuggestions() } }
+    }
     var tokens: [VideoTag] = []
     private(set) var submitted: SearchCriteria?
     /// Changes on every submission, so resubmitting the same keyword still starts a new search.
     private(set) var submissionID = 0
     private(set) var results: LoadingState<[ThumbVideoItem]> = .idle
     private(set) var tagSuggestions: LoadingState<[VideoTag]> = .idle
+    private(set) var tagLookupID = UUID()
     private(set) var history: [SearchHistoryEntry] = []
     private(set) var sort: SearchSort = .relevance
     private(set) var order: SearchOrder = .descending
@@ -78,6 +90,7 @@ final class SearchViewModel {
     }
 
     func tokensChanged() {
+        guard scope == .tag else { return }
         let tagIDs = Set(tokens.map(\.tagId).filter { $0 > 0 }).sorted()
         guard !tagIDs.isEmpty else {
             clearResults()
@@ -85,6 +98,7 @@ final class SearchViewModel {
         }
         let criteria = SearchCriteria.tags(tagIDs)
         guard criteria != submitted else { return }
+        results = .idle
         submitted = criteria
         submissionID += 1
         history = historyStore.record(
@@ -110,12 +124,11 @@ final class SearchViewModel {
     }
 
     func addTag(_ tag: VideoTag) {
-        guard scope == .tag else { return }
+        guard scope == .tag, case .success(let tags) = tagSuggestions, tags.contains(tag) else { return }
         if !tokens.contains(where: { $0.tagId == tag.tagId }) {
             tokens.append(tag)
         }
         query = ""
-        tagSuggestions = .idle
         tokensChanged()
     }
 
@@ -175,9 +188,11 @@ final class SearchViewModel {
     }
 
     func load() async {
-        guard let criteria = submitted else { return }
+        guard let criteria = submitted, !Task.isCancelled else { return }
         let revision = session.sessionID
         let submission = submissionID
+        // A pull-to-refresh can outlive a new submission of the very same criteria.
+        var isCurrent: Bool { submissionID == submission && submitted == criteria && session.sessionID == revision }
         results.beginLoading()
 
         do {
@@ -189,17 +204,23 @@ final class SearchViewModel {
                 videos = try await service.searchVideos(tagIDs: tagIDs)
             }
             try Task.checkCancellation()
-            guard submitted == criteria, session.sessionID == revision else { return }
+            guard isCurrent else { return }
             results = videos.isEmpty ? .empty : .success(videos)
             completedSubmission = submission
         } catch is CancellationError {
             // A cancelled superseded query must not touch the new query's loading state.
-            guard submitted == criteria, session.sessionID == revision else { return }
+            guard isCurrent else { return }
             results.cancelLoading()
         } catch {
-            guard submitted == criteria, session.sessionID == revision else { return }
+            guard isCurrent else { return }
             results = .error(error.localizedDescription)
         }
+    }
+
+    private func invalidateSuggestions() {
+        // Invalidate synchronously, before SwiftUI starts the next debounced lookup.
+        tagSuggestions = .idle
+        tagLookupID = UUID()
     }
 
     func lookupTags() async {
@@ -210,34 +231,30 @@ final class SearchViewModel {
             return
         }
         let revision = session.sessionID
+        let lookup = tagLookupID
+        var isCurrent: Bool { tagLookupID == lookup && session.sessionID == revision }
         do {
             try await Task.sleep(for: tagLookupDelay)
         } catch {
             return
         }
-        guard isCurrentLookup(query: trimmed, revision: revision) else { return }
+        guard isCurrent, !Task.isCancelled else { return }
         tagSuggestions.beginLoading()
 
         do {
             let tags = try await service.searchTags(query: trimmed)
             try Task.checkCancellation()
-            guard isCurrentLookup(query: trimmed, revision: revision) else { return }
+            guard isCurrent else { return }
             let selected = Set(tokens.map(\.tagId))
             let filtered = tags.filter { !selected.contains($0.tagId) }
             tagSuggestions = filtered.isEmpty ? .empty : .success(filtered)
         } catch is CancellationError {
-            guard isCurrentLookup(query: trimmed, revision: revision) else { return }
+            guard isCurrent else { return }
             tagSuggestions.cancelLoading()
         } catch {
-            guard isCurrentLookup(query: trimmed, revision: revision) else { return }
+            guard isCurrent else { return }
             tagSuggestions = .error(error.localizedDescription)
         }
-    }
-
-    private func isCurrentLookup(query: String, revision: UUID) -> Bool {
-        scope == .tag
-            && self.query.trimmingCharacters(in: .whitespacesAndNewlines) == query
-            && session.sessionID == revision
     }
 
     private func clearResults() {

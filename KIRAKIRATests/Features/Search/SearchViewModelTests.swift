@@ -62,6 +62,105 @@ final class SearchViewModelTests {
     }
 
     @Test
+    func clearingKeywordWithoutSubmittingReturnsToSearchHome() async {
+        let model = makeViewModel()
+        for cleared in ["", "  "] {
+            model.query = "previous"
+            model.submitKeyword()
+            await model.loadIfNeeded()
+            model.query = cleared
+            #expect(model.submitted == nil)
+            #expect(model.results == .idle)
+        }
+    }
+
+    @Test
+    func changedTagCombinationDoesNotReusePreviousResults() async {
+        let service = MockVideoSearchService()
+        service.tagHandler = { _ in [SearchTestSupport.video(1)] }
+        let model = makeViewModel(service: service)
+        model.selectScope(.tag)
+        model.tokens = [SearchTestSupport.tag(1)]
+        model.tokensChanged()
+        await model.loadIfNeeded()
+        #expect(model.results.value?.count == 1)
+        model.tokens.append(SearchTestSupport.tag(2))
+        model.tokensChanged()
+        #expect(model.submitted == .tags([1, 2]))
+        #expect(model.results == .idle)
+    }
+
+    @Test
+    func tokenRemovalCallbackDoesNotClearKeywordHistorySubmission() {
+        let model = makeViewModel()
+        model.useHistory(SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(1)]))
+        model.selectScope(.keyword)
+        #expect(!model.tokens.isEmpty)
+        model.useHistory(SearchHistoryEntry(keyword: "live", tags: []))
+        #expect(model.tokens.isEmpty)
+        model.tokensChanged() // SwiftUI observes removal after the history button action.
+        #expect(model.submitted == .keyword("live"))
+    }
+
+    @Test
+    func oldSuggestionCannotBeSubmittedOrTappedWhileDebouncing() async {
+        let service = MockVideoSearchService()
+        let old = SearchTestSupport.tag(1)
+        service.suggestionHandler = { _ in [old] }
+        let model = makeViewModel(service: service)
+        model.selectScope(.tag)
+        model.query = "old"
+        await model.lookupTags()
+        model.query = "new"
+        model.submitTagQuery()
+        model.addTag(old)
+        #expect(model.tagSuggestions == .idle)
+        #expect(model.tokens.isEmpty)
+        #expect(model.query == "new")
+    }
+
+    @Test
+    func returningToSameTagQueryIgnoresEarlierLookup() async {
+        let service = MockVideoSearchService()
+        let gate = BlockingAsyncGate<[VideoTag]>()
+        service.suggestionHandler = { _ in try await gate.value() }
+        let model = makeViewModel(service: service)
+        model.selectScope(.tag)
+        model.query = "one"
+        let old = Task { await model.lookupTags() }
+        await gate.waitUntilStarted()
+        model.query = "two"
+        model.query = "one"
+        service.suggestionHandler = { _ in [SearchTestSupport.tag(2)] }
+        await model.lookupTags()
+        gate.resume(.success([SearchTestSupport.tag(1)]))
+        await old.value
+        #expect(model.tagSuggestions == .success([SearchTestSupport.tag(2)]))
+    }
+
+    @Test
+    func resubmissionOfSameKeywordOwnsResultsAfterLateRefresh() async {
+        let service = MockVideoSearchService()
+        let model = makeViewModel(service: service)
+        service.keywordHandler = { _ in [SearchTestSupport.video(1)] }
+        model.query = "same"
+        model.submitKeyword()
+        await model.loadIfNeeded()
+
+        let gate = BlockingAsyncGate<[ThumbVideoItem]>()
+        service.keywordHandler = { _ in try await gate.value() }
+        let refresh = Task { await model.load() }
+        await gate.waitUntilStarted()
+        service.keywordHandler = { _ in [SearchTestSupport.video(3)] }
+        model.submitKeyword()
+        await model.loadIfNeeded()
+        gate.resume(.success([SearchTestSupport.video(2)]))
+        await refresh.value
+        #expect(model.results.value?.map(\.videoId) == [3])
+        #expect(service.keywordCalls == 3)
+    }
+
+    @Test
     func newQueryResetsResultsButRefreshKeepsPreviousVisible() async {
         let service = MockVideoSearchService()
         let first = [SearchTestSupport.video(1)]
@@ -364,14 +463,12 @@ final class SearchViewModelTests {
         #expect(model.history.filter { $0.id == "tags:4" }.count == 1)
     }
 
-    @Test
-    func supersededQueryCancellationDoesNotTouchNewLoadingState() async {
+    @Test(arguments: ["new", "old"], [false, true])
+    func supersededQueryFailureDoesNotTouchNewLoadingState(nextQuery: String, cancelled: Bool) async {
         let service = MockVideoSearchService()
         let oldGate = BlockingAsyncGate<[ThumbVideoItem]>()
         let newGate = BlockingAsyncGate<[ThumbVideoItem]>()
-        service.keywordHandler = { keyword in
-            keyword == "old" ? try await oldGate.value() : try await newGate.value()
-        }
+        service.keywordHandler = { _ in try await oldGate.value() }
         let model = makeViewModel(service: service)
 
         model.query = "old"
@@ -379,17 +476,18 @@ final class SearchViewModelTests {
         let oldLoad = Task { await model.load() }
         await oldGate.waitUntilStarted()
 
-        model.query = "new"
+        service.keywordHandler = { _ in try await newGate.value() }
+        model.query = nextQuery
         model.submitKeyword()
         let newLoad = Task { await model.load() }
         await newGate.waitUntilStarted()
         #expect(model.results == .loading(previous: nil))
 
-        // The cancelled old query must not restore or clear the new query's loading state.
-        oldGate.resume(.failure(CancellationError()))
+        let error: Error = cancelled ? CancellationError() : VideoSearchError.rejected
+        oldGate.resume(.failure(error))
         await oldLoad.value
         #expect(model.results == .loading(previous: nil))
-        #expect(model.submitted == .keyword("new"))
+        #expect(model.submitted == .keyword(nextQuery))
 
         newGate.resume(.success([SearchTestSupport.video(9)]))
         await newLoad.value

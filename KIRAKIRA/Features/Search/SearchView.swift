@@ -45,11 +45,6 @@ private struct SearchContentView: View {
         let sessionID: UUID
     }
 
-    private struct TagLookupKey: Hashable {
-        let scope: SearchMode
-        let query: String
-    }
-
     var body: some View {
         @Bindable var viewModel = viewModel
 
@@ -98,7 +93,7 @@ private struct SearchContentView: View {
                 ) {
                     await viewModel.loadIfNeeded()
                 }
-                .task(id: TagLookupKey(scope: viewModel.scope, query: viewModel.query)) {
+                .task(id: viewModel.tagLookupID) {
                     await viewModel.lookupTags()
                 }
                 .navigationDestination(for: Category.self) { category in
@@ -251,11 +246,13 @@ private struct SearchContentView: View {
             case .error(let message):
                 stateContainer { ErrorView(errorMessage: message) }
             case .loading(previous: .some), .success:
-                VideoListView(videos: viewModel.sortedResults, animationNamespace: animationNamespace)
-                    .navigationSubtitle(Text(.searchResultCount(count: viewModel.sortedResults.count)))
+                let videos = viewModel.sortedResults
+                VideoListView(videos: videos, animationNamespace: animationNamespace)
+                    .navigationSubtitle(Text(.searchResultCount(count: videos.count)))
             }
         }
         .refreshable {
+            guard !viewModel.results.isLoading else { return }
             await viewModel.load()
         }
         .scrollBounceBehavior(.always, axes: .vertical)
