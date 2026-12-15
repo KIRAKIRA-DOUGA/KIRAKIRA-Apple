@@ -111,6 +111,13 @@ private struct VideoSceneContent<Content: View>: View {
 }
 
 final class VideoTransitionController: UIViewController {
+    private struct DragState {
+        let grab: CGPoint
+        let progress: CGFloat
+    }
+
+    private static let restoreAnimationKey = "restoreSublayerTransform"
+
     private(set) var videoID = 0
     private(set) var pull = VideoPullDismissal()
     var onDismiss: ((Int) -> Void)?
@@ -118,6 +125,8 @@ final class VideoTransitionController: UIViewController {
     private var source: VideoCardSource?
     private weak var pip: PictureInPictureCoordinator?
     private let card = UIView()
+    private let cardShadow = UIView()
+    private var dragState: DragState?
     weak var miniPlayer: MiniPlayerStage?
     private var size: CGSize = .zero
 
@@ -154,6 +163,17 @@ final class VideoTransitionController: UIViewController {
             card.frame = view.bounds
             card.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             view.addSubview(card)
+            cardShadow.frame = card.bounds
+            cardShadow.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            cardShadow.isUserInteractionEnabled = false
+            cardShadow.backgroundColor = .systemBackground
+            cardShadow.layer.cornerCurve = .continuous
+            cardShadow.layer.shadowColor = UIColor.black.cgColor
+            cardShadow.layer.shadowOffset = CGSize(width: 0, height: 8)
+            cardShadow.layer.shadowRadius = 20
+            cardShadow.layer.shadowOpacity = 0.22
+            cardShadow.isHidden = true
+            card.addSubview(cardShadow)
         }
         self.pip = pip
         self.videoID = videoID
@@ -196,7 +216,7 @@ final class VideoTransitionController: UIViewController {
         let resizing = size != .zero
         size = view.bounds.size
         pull.cancel()
-        if resizing { miniPlayer?.cancelLift(from: self, animated: false) }
+        if resizing { miniPlayer?.cancelExpansion(from: self) }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -214,11 +234,41 @@ final class VideoTransitionController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         guard isBeingDismissed || presentingViewController == nil else { return }
-        miniPlayer?.cancelLift(from: self, animated: false)
+        miniPlayer?.cancelExpansion(from: self)
         source?.releaseCard()
         pull.transition = nil
         onDismiss?(videoID)
         onDismiss = nil
+    }
+
+    func cardOrigin(in target: UIView) -> CGPoint {
+        card.convert(.zero, to: target)
+    }
+
+    func convertToCard(_ point: CGPoint, from source: UIView) -> CGPoint {
+        card.convert(point, from: source)
+    }
+
+    /// Snapshot the newly laid-out SwiftUI page before revealing it.
+    /// Mask `card` to a tiny occluded rect behind the opaque mini-player so flushing
+    /// the render pass never flashes the full page over the presenting screen.
+    func snapshotForExpansion(occludedPoint: CGPoint?) -> (view: UIView, snapshot: UIView)? {
+        guard let hostView = host?.view, !hostView.bounds.isEmpty else { return nil }
+        let mask = CAShapeLayer()
+        mask.frame = card.bounds
+        if let point = occludedPoint {
+            mask.path = UIBezierPath(rect: CGRect(x: point.x - 1, y: point.y - 1, width: 2, height: 2)).cgPath
+        }
+        card.layer.mask = mask
+        card.isHidden = false
+        card.alpha = 1
+        view.layoutIfNeeded()
+        let snapshot = hostView.snapshotView(afterScreenUpdates: true)
+        card.layer.mask = nil
+        card.alpha = 0
+        guard let snapshot else { return nil }
+        card.isHidden = true
+        return (hostView, snapshot)
     }
 
     // The floating panel carries the only live picture. Cut the stationary
@@ -249,30 +299,63 @@ final class VideoTransitionController: UIViewController {
     func finishExpansion() {
         card.layer.mask = nil
         card.isUserInteractionEnabled = true
+        card.isHidden = false
         card.alpha = 1
+        cardShadow.isHidden = true
+    }
+
+    private func draggedPageCenterVelocity() -> CGPoint {
+        let velocity = pull.releaseVelocity
+        guard let dragState, dragState.progress < 1 else { return velocity }
+        let speed = pull.fromEdge ? velocity.x : velocity.y
+        let slope = 0.28 / pull.scaleDistance
+        let center = CGPoint(x: card.bounds.midX, y: card.bounds.midY)
+        return CGPoint(
+            x: velocity.x + (dragState.grab.x - center.x) * slope * speed,
+            y: velocity.y + (dragState.grab.y - center.y) * slope * speed
+        )
     }
 
     func close() {
         guard !isBeingDismissed else { return }
         if let pip, pip.location == .mini {
-            if let miniPlayer, miniPlayer.lift(from: self, pip: pip) {
-                miniPlayer.dock(velocity: pull.releaseVelocity, dragged: pull.fromEdge || pull.distance > 0)
-                view.endEditing(true)
-                source?.releaseCard()
-                let duration = UIAccessibility.isReduceMotionEnabled ? 0.15 : 0.22 * Double(card.alpha)
-                UIView.animate(withDuration: duration, delay: 0,
-                               options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
-                    self.card.alpha = 0
-                } completion: { [weak self, weak pull, weak miniPlayer] _ in
-                    guard let self, self.pull === pull, pull?.isLeaving == true, !self.isBeingDismissed else { return }
-                    self.dismiss(animated: false) { miniPlayer?.didDismissPage() }
+            if let miniPlayer, let hostView = host?.view {
+                let presentation = card.layer.presentation()?.sublayerTransform ?? card.layer.sublayerTransform
+                let pageTransform = CATransform3DGetAffineTransform(presentation)
+                let cornerRadius = hostView.layer.presentation()?.cornerRadius ?? hostView.layer.cornerRadius
+                let dragged = pull.fromEdge || pull.distance > 0
+                let centerVelocity = dragged ? draggedPageCenterVelocity() : .zero
+                if miniPlayer.collapse(
+                    from: self, pip: pip, pageView: hostView, pageTransform: pageTransform,
+                    cornerRadius: cornerRadius, velocity: pull.releaseVelocity,
+                    centerVelocity: centerVelocity, dragged: dragged
+                ) {
+                    dragState = nil
+                    view.endEditing(true)
+                    source?.releaseCard()
+                    if UIAccessibility.isReduceMotionEnabled {
+                        UIView.animate(
+                            withDuration: 0.15, delay: 0,
+                            options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]
+                        ) {
+                            self.card.alpha = 0
+                        } completion: { [weak self, weak pull, weak miniPlayer] _ in
+                            guard let self, self.pull === pull, pull?.isLeaving == true, !self.isBeingDismissed else {
+                                return
+                            }
+                            self.dismiss(animated: false) { miniPlayer?.didDismissPage() }
+                        }
+                    } else {
+                        card.isHidden = true
+                        dismiss(animated: false) { miniPlayer.didDismissPage() }
+                    }
+                    return
                 }
-                return
-            } else {
-                // Never leave invisible audio running if the source view has gone away.
-                pip.close()
             }
+            // Never leave invisible audio running if the source view has gone away.
+            pip.close()
         }
+        cardShadow.isHidden = true
         if pip?.location == .system || source?.zoomView(in: view.window) == nil {
             source?.releaseCard()
             preferredTransition = .crossDissolve
@@ -280,44 +363,76 @@ final class VideoTransitionController: UIViewController {
         dismiss(animated: true)
     }
 
-    func move(from grab: CGPoint, by offset: CGPoint, progress: CGFloat, fade: CGFloat) {
+    func move(from grab: CGPoint, by offset: CGPoint, progress: CGFloat) {
         guard !view.bounds.isEmpty else { return }
-        if let pip, pip.phase == .inline, let miniPlayer,
-           (pip.canCollapse || pip.playback?.miniPlayer === miniPlayer), miniPlayer.lift(from: self, pip: pip) {
-            miniPlayer.move(grab: grab, offset: offset, progress: progress)
-            // Ease into the fade so a tentative pull barely changes the page.
-            card.alpha = UIAccessibility.isReduceMotionEnabled
-                ? 1 - 0.16 * progress : 1 - fade * fade * (3 - 2 * fade)
-            return
-        }
         if UIAccessibility.isReduceMotionEnabled {
             card.alpha = 1 - 0.16 * progress
             return
         }
         let point = view.convert(grab, from: view.window)
+        dragState = DragState(grab: point, progress: progress)
         // Transform only the rendering, not the safe areas of the SwiftUI host.
         let shrink = progress * 0.28
         let transform = CGAffineTransform(
             translationX: offset.x + point.x * shrink, y: offset.y + point.y * shrink
         ).scaledBy(x: 1 - shrink, y: 1 - shrink)
+        card.layer.removeAnimation(forKey: Self.restoreAnimationKey)
         card.layer.sublayerTransform = CATransform3DMakeAffineTransform(transform)
-        host?.view.layer.cornerRadius = 24 * min(1, progress * 2.5)
+        let rounding = min(1, progress * 2.5)
+        let radius = 28 * rounding
+        host?.view.layer.cornerRadius = radius
+        cardShadow.isHidden = rounding <= 0
+        cardShadow.layer.cornerRadius = radius
+        cardShadow.alpha = rounding
     }
 
     func restore(animated: Bool) {
-        miniPlayer?.cancelLift(from: self, animated: animated, velocity: pull.releaseVelocity)
-        if !animated { finishExpansion() }
+        dragState = nil
+        if !animated {
+            miniPlayer?.cancelExpansion(from: self)
+            finishExpansion()
+        }
         let reset = {
-            self.card.layer.sublayerTransform = CATransform3DIdentity
             self.host?.view.layer.cornerRadius = 0
+            self.cardShadow.layer.cornerRadius = 0
+            self.cardShadow.alpha = 0
             self.card.alpha = 1
         }
         if animated && UIAccessibility.isReduceMotionEnabled {
-            UIView.animate(withDuration: 0.15, animations: reset)
+            card.layer.removeAnimation(forKey: Self.restoreAnimationKey)
+            card.layer.sublayerTransform = CATransform3DIdentity
+            UIView.animate(withDuration: 0.15, animations: reset) { [weak self] finished in
+                guard let self, finished, self.dragState == nil else { return }
+                self.cardShadow.isHidden = true
+            }
         } else if animated {
-            UIView.animate(springDuration: 0.32, options: [.beginFromCurrentState, .allowUserInteraction], animations: reset)
+            let from = card.layer.presentation()?.sublayerTransform ?? card.layer.sublayerTransform
+            card.layer.removeAnimation(forKey: Self.restoreAnimationKey)
+            card.layer.sublayerTransform = CATransform3DIdentity
+            if !CATransform3DIsIdentity(from) {
+                let spring = CASpringAnimation(keyPath: "sublayerTransform")
+                spring.fromValue = NSValue(caTransform3D: from)
+                spring.toValue = NSValue(caTransform3D: CATransform3DIdentity)
+                spring.mass = 1
+                spring.stiffness = 300
+                spring.damping = 30
+                spring.duration = spring.settlingDuration
+                card.layer.add(spring, forKey: Self.restoreAnimationKey)
+            }
+            UIView.animate(
+                springDuration: 0.32, options: [.beginFromCurrentState, .allowUserInteraction],
+                animations: reset
+            ) { [weak self] finished in
+                guard let self, finished, self.dragState == nil else { return }
+                self.cardShadow.isHidden = true
+            }
         } else {
-            UIView.performWithoutAnimation(reset)
+            card.layer.removeAnimation(forKey: Self.restoreAnimationKey)
+            card.layer.sublayerTransform = CATransform3DIdentity
+            UIView.performWithoutAnimation {
+                reset()
+                self.cardShadow.isHidden = true
+            }
         }
     }
 }

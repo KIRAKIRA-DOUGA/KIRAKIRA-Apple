@@ -4,7 +4,7 @@ import UIKit
 /// A pass-through overlay in the *presenting* window. It outlives the detail
 /// controller, so dismissing that controller never interrupts a docking spring.
 final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
-    private enum Mode { case idle, lifting, floating, expanding, closing }
+    private enum Mode { case idle, floating, expanding, closing }
     private var mode = Mode.idle
     private weak var pip: PictureInPictureCoordinator?
     private weak var playback: PictureInPictureCoordinator.Playback?
@@ -23,9 +23,7 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
     private var placement = MiniPlayerPlacement()
     private var aspect: CGFloat = 16 / 9
     private var available: CGRect = .zero
-    private var initialFrame: CGRect = .zero
     private var initialRadius: CGFloat = 0
-    private var centerDrift: CGPoint = .zero
     private var gestureFrame: CGRect = .zero
     private var handleDrag: MiniPlayerHandleDrag?
     private var pinchAnchor: CGPoint?
@@ -33,6 +31,7 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
     private var pageDismissed = false
     weak var dockingHost: UIView?
     var onExpand: ((Int) -> Void)?
+    var isCollapsing: Bool { panel.isCollapsing }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -73,8 +72,9 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
         guard mode == .floating, !isHidden, isUserInteractionEnabled else { return nil }
         // UIKit normally hit-tests at the spring's destination. Accept a new
         // grab where the user actually sees the video, not at that destination.
-        if motion != nil, let visible = panel.layer.presentation()?.frame, visible.contains(point) {
-            return panel
+        if motion != nil {
+            let visible = panel.isCollapsing ? panel.visibleVideoFrame() : panel.layer.presentation()?.frame
+            if let visible, visible.contains(point) { return panel }
         }
         if placement.tucked {
             let visible = handle.layer.presentation()?.frame ?? handle.frame
@@ -160,30 +160,40 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
             activeGesture = nil
             handleDrag = nil
         }
-        if mode == .floating && activeGesture == nil { settle() }
+        if mode == .floating && activeGesture == nil && !panel.isCollapsing { settle() }
     }
 
-    /// Lift the only player layer out of the detail. The panel is fully opaque;
-    /// only the separate page behind it changes opacity during a pull.
-    func lift(from detail: VideoTransitionController, pip: PictureInPictureCoordinator) -> Bool {
+    /// Collapse the entire detail page (video plus content below) into the floating
+    /// panel while keeping the live AVPlayerLayer aligned with its slot.
+    func collapse(
+        from detail: VideoTransitionController,
+        pip: PictureInPictureCoordinator,
+        pageView: UIView,
+        pageTransform: CGAffineTransform = .identity,
+        cornerRadius: CGFloat = 0,
+        velocity: CGPoint = .zero,
+        centerVelocity: CGPoint = .zero,
+        dragged: Bool = false
+    ) -> Bool {
         guard let playback = pip.playback, playback.current, playback.videoID == detail.videoID,
               let window = detail.view.window else { return false }
-        if mode == .lifting, self.playback === playback, self.detail === detail {
-            if motion != nil {
-                interrupt()
-                initialFrame = panel.frame
-                initialRadius = panel.layer.cornerRadius
-            }
-            return true
-        }
         if mode == .closing { removePlayer(returningToDetail: false) }
         guard mode == .idle, let host = playback.layer.superlayer?.delegate as? VideoPlayerUIView,
               host.window === window, !host.bounds.isEmpty else { return false }
-        self.pip = pip
-        self.playback = playback
-        self.detail = detail
-        inlineHost = host
-        mode = .lifting
+
+        let video = playback.layer.videoRect
+        let content = video.isEmpty || !video.width.isFinite || !video.height.isFinite ? host.bounds : video
+        let pageBounds = pageView.bounds
+        let videoRectInPage = host.convert(content, to: pageView)
+        let hostRectInPage = host.convert(host.bounds, to: pageView)
+        guard !pageBounds.isEmpty, !videoRectInPage.isEmpty else { return false }
+
+        let reduced = UIAccessibility.isReduceMotionEnabled
+        let snapshot = reduced ? nil
+            : (pageView.snapshotView(afterScreenUpdates: false) ?? pageView.snapshotView(afterScreenUpdates: true))
+
+        // Update layout and `available` before entering `.floating`, so `layoutSubviews()`
+        // does not trigger a premature `settle()` that `animate()` would immediately interrupt.
         isHidden = false
         isUserInteractionEnabled = true
         frame = window.bounds
@@ -191,63 +201,57 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
         setNeedsLayout()
         layoutIfNeeded()
         if available.isEmpty { available = bounds.insetBy(dx: 12, dy: 12) }
-        let video = playback.layer.videoRect
-        let content = video.isEmpty || !video.width.isFinite || !video.height.isFinite ? host.bounds : video
-        aspect = content.width / content.height
-        initialFrame = host.convert(content, to: self)
-        guard !initialFrame.isEmpty else {
-            removePlayer(returningToDetail: true)
+
+        let cardOrigin = detail.cardOrigin(in: self)
+        let startPageRect = pageBounds.applying(pageTransform).offsetBy(dx: cardOrigin.x, dy: cardOrigin.y)
+        let startVideoRect = videoRectInPage.applying(pageTransform).offsetBy(dx: cardOrigin.x, dy: cardOrigin.y)
+        guard !startVideoRect.isEmpty, !startPageRect.isEmpty else {
+            removeFromSuperview()
             return false
         }
-        initialRadius = 0
-        centerDrift = .zero
-        playback.miniPlayer = self
-        panel.isUserInteractionEnabled = false
-        panel.mount(playback.layer, size: initialFrame.size)
-        panel.place(initialFrame, radius: 0)
-        detail.excludePlayer(host)
-        return true
-    }
 
-    func move(grab: CGPoint, offset: CGPoint, progress: CGFloat) {
-        guard mode == .lifting, let pull = detail?.pull, !UIAccessibility.isReduceMotionEnabled else { return }
-        let width = placement.size(in: available, aspect: aspect).width
-        let scale = MiniPlayerPlacement.pullScale(
-            progress: progress, startWidth: initialFrame.width, dockWidth: width)
-        let point = convert(grab, from: window)
-        let rect = MiniPlayerPlacement.dragged(initialFrame, grab: point, offset: offset, scale: scale)
-        // Account for the center moving toward an off-center finger as the video shrinks.
-        let finalScale = MiniPlayerPlacement.pullScale(
-            progress: 1, startWidth: initialFrame.width, dockWidth: width)
-        let slope = 2 * (1 - finalScale) * (1 - progress) / pull.scaleDistance
-        centerDrift = CGPoint(x: (point.x - initialFrame.midX) * slope, y: (point.y - initialFrame.midY) * slope)
-        let radius = MiniPlayerPlacement.cornerRadius(for: rect.size)
-        panel.place(rect, radius: initialRadius + (radius - initialRadius) * min(1, progress * 2.1))
-    }
-
-    private func centerVelocity(_ velocity: CGPoint) -> CGPoint {
-        let speed = detail?.pull.fromEdge == true ? velocity.x : velocity.y
-        return CGPoint(x: velocity.x + centerDrift.x * speed, y: velocity.y + centerDrift.y * speed)
-    }
-
-    func dock(velocity: CGPoint, dragged: Bool) {
-        let release = centerVelocity(velocity)
-        mode = .floating
-        detail = nil
+        self.pip = pip
+        self.playback = playback
+        self.detail = nil
         inlineHost = nil
+        mode = .floating
+        aspect = videoRectInPage.width / videoRectInPage.height
+        playback.miniPlayer = self
         panel.isUserInteractionEnabled = true
         placement.tucked = false
         if dragged {
             let previous = placement
-            placement.settle(panel.frame, velocity: velocity, in: available, allowTuck: false)
+            placement.settle(startVideoRect, velocity: velocity, in: available, allowTuck: false)
             // A short down-swipe should travel away from the inline player.
-            if placement.vertical == .top && panel.frame.midY < available.midY { placement.vertical = .bottom }
-            if abs(panel.frame.midX - available.midX) < 32 && abs(velocity.x) < 180 {
+            if placement.vertical == .top && startVideoRect.midY < available.midY { placement.vertical = .bottom }
+            if abs(startVideoRect.midX - available.midX) < 32 && abs(velocity.x) < 180 {
                 placement.right = previous.right
             }
         }
-        if let playback { panel.activateControls(for: playback) }
-        settle(velocity: release)
+
+        UIView.performWithoutAnimation {
+            panel.mount(playback.layer, size: videoRectInPage.size)
+            if let snapshot {
+                panel.beginCollapse(
+                    pageBounds: pageBounds, videoRect: videoRectInPage, hostRect: hostRectInPage,
+                    snapshot: snapshot, startFrame: startPageRect, radius: cornerRadius
+                )
+            } else {
+                panel.place(startVideoRect, radius: cornerRadius)
+            }
+            panel.layoutIfNeeded()
+        }
+        if reduced {
+            detail.excludePlayer(host)
+            panel.activateControls(for: playback)
+            settle(velocity: .zero)
+        } else if snapshot != nil {
+            settle(velocity: centerVelocity)
+        } else {
+            panel.activateControls(for: playback)
+            settle(velocity: velocity)
+        }
+        return true
     }
 
     func didDismissPage() {
@@ -274,13 +278,9 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
         frame = dockingHost.bounds
     }
 
-    func cancelLift(from controller: VideoTransitionController, animated: Bool, velocity: CGPoint = .zero) {
-        guard detail === controller, mode == .lifting || mode == .expanding else { return }
-        guard animated, let inlineHost, inlineHost.window === window else {
-            removePlayer(returningToDetail: true)
-            return
-        }
-        returnToHost(inlineHost, velocity: centerVelocity(velocity))
+    func cancelExpansion(from controller: VideoTransitionController) {
+        guard detail === controller, mode == .expanding else { return }
+        removePlayer(returningToDetail: true)
     }
 
     func prepareExpansion(into controller: VideoTransitionController) {
@@ -307,10 +307,6 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
             removePlayer(returningToDetail: true)
             return
         }
-        if mode == .lifting {
-            inlineHost = host
-            return
-        }
         guard mode == .expanding, inlineHost !== host else { return }
         inlineHost = host
         Task { @MainActor [weak self, weak host] in
@@ -318,10 +314,57 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
                   self.inlineHost === host, let window = self.window, host.window === window else { return }
             window.addSubview(self)
             frame = window.bounds
+            if !UIAccessibility.isReduceMotionEnabled {
+                let visiblePanel = panel.frame.intersection(bounds)
+                let occluded = visiblePanel.isEmpty ? nil
+                    : detail.convertToCard(CGPoint(x: visiblePanel.midX, y: visiblePanel.midY), from: self)
+                if let (pageView, snapshot) = detail.snapshotForExpansion(occludedPoint: occluded) {
+                    expandToPage(host, pageView: pageView, snapshot: snapshot, detail: detail)
+                    return
+                }
+            }
             detail.excludePlayer(host)
             detail.revealDetail()
             returnToHost(host, velocity: .zero)
         }
+    }
+
+    private func expandToPage(
+        _ host: VideoPlayerUIView, pageView: UIView, snapshot: UIView, detail: VideoTransitionController
+    ) {
+        handle.setVisible(false, animated: true)
+        panel.isTucked = false
+        let pageBounds = pageView.bounds
+        let hostRectInPage = host.convert(host.bounds, to: pageView)
+        let videoRectInPage = AVMakeRect(aspectRatio: CGSize(width: aspect, height: 1), insideRect: hostRectInPage)
+        let cardOrigin = detail.cardOrigin(in: self)
+        let targetPageFrame = pageBounds.offsetBy(dx: cardOrigin.x, dy: cardOrigin.y)
+        guard !pageBounds.isEmpty, !videoRectInPage.isEmpty, !targetPageFrame.isEmpty, !panel.bounds.isEmpty else {
+            detail.excludePlayer(host)
+            detail.revealDetail()
+            returnToHost(host, velocity: .zero)
+            return
+        }
+        interrupt()
+        UIView.performWithoutAnimation {
+            panel.beginExpand(
+                pageBounds: pageBounds, videoRect: videoRectInPage, hostRect: hostRectInPage, snapshot: snapshot
+            )
+        }
+        let timing = UISpringTimingParameters(mass: 1, stiffness: 255, damping: 30, initialVelocity: .zero)
+        let animator = UIViewPropertyAnimator(duration: 0.44, timingParameters: timing)
+        animator.isUserInteractionEnabled = true
+        animator.addAnimations { [weak self] in
+            self?.panel.expandToPage(targetPageFrame)
+        }
+        animator.addCompletion { [weak self, weak animator] _ in
+            guard let self, let animator, self.motion === animator else { return }
+            self.motion = nil
+            self.resizing = nil
+            self.removePlayer(returningToDetail: true)
+        }
+        motion = animator
+        animator.startAnimation()
     }
 
     private func returnToHost(_ host: VideoPlayerUIView, velocity: CGPoint) {
@@ -378,6 +421,7 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
             if returningToDetail { inlineHost?.takeBack(playback.layer) }
             panel.unmount(playback.layer)
         }
+        panel.finishCollapse()
         detail?.finishExpansion()
         detail = nil
         inlineHost = nil
@@ -572,18 +616,31 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
         panel.isTucked = placement.tucked
         if UIAccessibility.isVoiceOverRunning && !placement.tucked { playback?.model.showControls() }
         let radius = MiniPlayerPlacement.cornerRadius(for: target.size)
+        let wasCollapsing = panel.isCollapsing
+        let finishSettle = { [weak self] in
+            guard let self else { return }
+            if wasCollapsing {
+                self.panel.finishCollapse()
+                if let playback = self.playback { self.panel.activateControls(for: playback) }
+                if self.mode == .floating, self.activeGesture == nil,
+                   self.panel.frame != self.placement.frame(in: self.available, aspect: self.aspect) {
+                    self.settle()
+                    return
+                }
+            }
+            self.attachToHostIfSettled()
+        }
         if animated {
-            if panel.frame == target && panel.layer.cornerRadius == radius {
-                attachToHostIfSettled()
+            if !wasCollapsing && panel.frame == target && panel.layer.cornerRadius == radius {
+                finishSettle()
                 return
             }
-            animate(to: target, radius: radius, velocity: velocity) { [weak self] in
-                self?.attachToHostIfSettled()
-            }
+            animate(to: target, radius: radius, velocity: velocity, completion: finishSettle)
         } else {
             interrupt()
+            panel.finishCollapse()
             panel.place(target, radius: radius)
-            attachToHostIfSettled()
+            finishSettle()
         }
     }
 
@@ -591,20 +648,32 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
         guard let motion else { return }
         self.motion = nil
         if motion.state == .active || resizing?.state == .active {
+            let collapsing = panel.isCollapsing
             let visible = panel.layer.presentation()
-            let rect = visible?.frame ?? panel.frame
-            let radius = visible?.cornerRadius ?? panel.layer.cornerRadius
+            let rect = collapsing ? panel.visibleVideoFrame() : (visible?.frame ?? panel.frame)
+            let radius = collapsing
+                ? MiniPlayerPlacement.cornerRadius(for: rect.size)
+                : (visible?.cornerRadius ?? panel.layer.cornerRadius)
             if motion.state == .active { motion.stopAnimation(true) }
             if resizing?.state == .active { resizing?.stopAnimation(true) }
             resizing = nil
-            if !rect.isEmpty { UIView.performWithoutAnimation { self.panel.place(rect, radius: radius) } }
+            UIView.performWithoutAnimation {
+                if collapsing {
+                    self.panel.finishCollapse()
+                    if let playback = self.playback { self.panel.activateControls(for: playback) }
+                }
+                if !rect.isEmpty { self.panel.place(rect, radius: radius) }
+            }
         }
     }
 
     private func animate(to target: CGRect, radius: CGFloat, velocity: CGPoint, completion: (() -> Void)? = nil) {
         interrupt()
         if UIAccessibility.isReduceMotionEnabled {
-            UIView.performWithoutAnimation { self.panel.place(target, radius: radius) }
+            UIView.performWithoutAnimation {
+                self.panel.finishCollapse()
+                self.panel.place(target, radius: radius)
+            }
             completion?()
             return
         }

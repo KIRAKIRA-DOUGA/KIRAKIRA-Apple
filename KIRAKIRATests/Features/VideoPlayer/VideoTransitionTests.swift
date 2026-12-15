@@ -105,4 +105,58 @@ struct VideoTransitionTests {
         #expect(!controller.canUseNativePan && !current.isLeaving)
         #expect(controller.children.count == 1)
     }
+
+    @Test func miniPlayerPanelKeepsVideoAlignedWithCollapsingPage() {
+        let panel = MiniPlayerPanel()
+        let layer = AVPlayerLayer()
+        let pageBounds = CGRect(x: 0, y: 0, width: 400, height: 800)
+        let videoRect = CGRect(x: 0, y: 60, width: 400, height: 225)
+        let startFrame = CGRect(x: 40, y: 100, width: 320, height: 640) // 0.8x page scale
+        panel.mount(layer, size: videoRect.size)
+        panel.beginCollapse(
+            pageBounds: pageBounds, videoRect: videoRect, hostRect: videoRect,
+            snapshot: UIView(frame: pageBounds), startFrame: startFrame, radius: 24
+        )
+        #expect(panel.isCollapsing)
+        let startVideo = panel.visibleVideoFrame()
+        #expect(abs(startVideo.minX - 40) < 0.01 && abs(startVideo.minY - 148) < 0.01)
+        #expect(abs(startVideo.width - 320) < 0.01 && abs(startVideo.height - 180) < 0.01)
+
+        let target = CGRect(x: 160, y: 600, width: 200, height: 112.5)
+        panel.place(target, radius: 28)
+        let endVideo = panel.visibleVideoFrame()
+        #expect(abs(endVideo.minX - target.minX) < 0.01 && abs(endVideo.minY - target.minY) < 0.01)
+        #expect(abs(endVideo.width - target.width) < 0.01 && abs(endVideo.height - target.height) < 0.01)
+
+        panel.finishCollapse()
+        #expect(!panel.isCollapsing)
+    }
+
+    @Test func miniPlayerPanelKeepsVideoAlignedWhileExpandingToPage() {
+        let panel = MiniPlayerPanel()
+        let layer = AVPlayerLayer()
+        panel.mount(layer, size: CGSize(width: 400, height: 225))
+        let startMini = CGRect(x: 160, y: 600, width: 200, height: 112.5)
+        panel.place(startMini, radius: 28)
+
+        let pageBounds = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        let videoRect = CGRect(x: 0, y: 24, width: 682, height: 383.625)
+        panel.beginExpand(
+            pageBounds: pageBounds, videoRect: videoRect, hostRect: videoRect,
+            snapshot: UIView(frame: pageBounds)
+        )
+        #expect(panel.isCollapsing)
+        let startVideo = panel.visibleVideoFrame()
+        #expect(abs(startVideo.minX - startMini.minX) < 0.01 && abs(startVideo.minY - startMini.minY) < 0.01)
+        #expect(abs(startVideo.width - startMini.width) < 0.01 && abs(startVideo.height - startMini.height) < 0.01)
+
+        panel.expandToPage(pageBounds)
+        let endVideo = panel.visibleVideoFrame()
+        #expect(abs(endVideo.minX - videoRect.minX) < 0.01 && abs(endVideo.minY - videoRect.minY) < 0.01)
+        #expect(abs(endVideo.width - videoRect.width) < 0.01 && abs(endVideo.height - videoRect.height) < 0.01)
+        #expect(panel.frame == pageBounds && panel.layer.cornerRadius == 0)
+
+        panel.finishCollapse()
+        #expect(!panel.isCollapsing)
+    }
 }

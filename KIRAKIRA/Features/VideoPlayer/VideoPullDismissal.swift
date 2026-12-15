@@ -64,8 +64,7 @@ final class VideoPullDismissal {
     private func update(translation: CGFloat, offset: CGPoint) {
         peak = max(peak, translation)
         let travel = fromEdge ? offset.x : offset.y
-        transition?.move(from: grab, by: offset, progress: min(1, travel / scaleDistance),
-                         fade: min(1, travel / threshold))
+        transition?.move(from: grab, by: offset, progress: min(1, travel / scaleDistance))
     }
 
     func end(translation: CGFloat, velocity: CGFloat, x: CGFloat = 0, velocityX: CGFloat = 0) -> Bool {

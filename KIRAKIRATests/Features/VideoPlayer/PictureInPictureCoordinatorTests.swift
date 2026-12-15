@@ -183,33 +183,73 @@ struct PictureInPictureCoordinatorTests {
         #expect(player.removedObservers == 1 && player.pauses == 1)
     }
 
-    @Test func cancellingAndReplacingFloatingPlaybackTransfersOnlyOneLayer() throws {
+    @Test func collapsingAndReplacingFloatingPlaybackTransfersOnlyOneLayer() throws {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 384, height: 820)
         let value = makePlayback()
         let pip = makeCoordinator(value)
         let controller = VideoTransitionController()
+        controller.view.frame = window.bounds
         let host = UIViewController()
+        let mini = MiniPlayerStage()
+        controller.miniPlayer = mini
         controller.install(host, videoID: value.videoID, source: nil, pull: VideoPullDismissal(), pip: pip)
         window.addSubview(controller.view)
         let inline = VideoPlayerUIView(frame: CGRect(x: 0, y: 60, width: 384, height: 216))
         host.view.addSubview(inline)
         inline.bind(value.layer, pip: pip)
-        let mini = MiniPlayerStage()
-        #expect(mini.lift(from: controller, pip: pip))
-        #expect(value.layer.superlayer !== inline.layer && value.miniPlayer === mini)
-        mini.cancelLift(from: controller, animated: false)
-        #expect(value.layer.superlayer === inline.layer && value.miniPlayer == nil)
-        #expect(mini.superview == nil && value.layer.player === value.player)
 
-        #expect(mini.lift(from: controller, pip: pip))
-        pip.leave(value) { mini.dock(velocity: .zero, dragged: false) }
+        // Dragging transforms the whole page together without detaching the live video early.
+        controller.move(from: CGPoint(x: 192, y: 168), by: CGPoint(x: 0, y: 80), progress: 0.5)
+        #expect(value.layer.superlayer === inline.layer && value.miniPlayer == nil)
+        controller.restore(animated: false)
+        #expect(value.layer.superlayer === inline.layer && value.miniPlayer == nil)
+
+        var collapsed = false
+        pip.leave(value) {
+            collapsed = mini.collapse(from: controller, pip: pip, pageView: host.view)
+        }
+        #expect(collapsed && value.miniPlayer === mini)
         let floatingLayer = try #require(value.layer.superlayer)
+        #expect(floatingLayer !== inline.layer)
         inline.unbind()
         #expect(value.layer.superlayer === floatingLayer && pip.location == .mini)
+
         pip.attach(makePlayback(id: 99))
         #expect(value.layer.superlayer == nil && value.layer.player == nil)
         #expect(mini.superview == nil && pip.location == .detail)
+    }
+
+    @Test func firstCollapseWithFreshAvailableAreaStartsCollapsingAnimation() throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 384, height: 820)
+        window.isHidden = false
+        let value = makePlayback()
+        let pip = makeCoordinator(value)
+        let controller = VideoTransitionController()
+        controller.view.frame = window.bounds
+        let host = UIViewController()
+        let mini = MiniPlayerStage()
+        controller.miniPlayer = mini
+        controller.install(host, videoID: value.videoID, source: nil, pull: VideoPullDismissal(), pip: pip)
+        window.addSubview(controller.view)
+        defer {
+            pip.close()
+            controller.view.removeFromSuperview()
+            window.isHidden = true
+        }
+        let inline = VideoPlayerUIView(frame: CGRect(x: 0, y: 60, width: 384, height: 216))
+        host.view.addSubview(inline)
+        inline.bind(value.layer, pip: pip)
+        window.layoutIfNeeded()
+
+        var collapsed = false
+        pip.leave(value) {
+            collapsed = mini.collapse(from: controller, pip: pip, pageView: host.view)
+        }
+        #expect(collapsed && mini.isCollapsing)
     }
 
     @Test func leavingWithoutPiPKeepsOnlyTheDisplayedFrameUntilDismissal() {

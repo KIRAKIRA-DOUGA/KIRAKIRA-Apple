@@ -39,15 +39,6 @@ struct MiniPlayerPlacementTests {
         #expect(limited(-1_000) > 10 && limited(1_000) < 440)
     }
 
-    @Test func pullApproachesDockSizeWithoutOvershooting() {
-        func scale(_ progress: CGFloat) -> CGFloat {
-            MiniPlayerPlacement.pullScale(progress: progress, startWidth: 400, dockWidth: 220)
-        }
-        #expect(scale(0) == 1 && scale(1) == 0.55)
-        #expect(scale(0.5) > scale(1) && scale(2) == scale(1))
-        #expect(scale(0) - scale(0.5) > scale(0.5) - scale(1))
-    }
-
     @Test func scalingKeepsTheVideoUnderTheFinger() {
         let frame = CGRect(x: 20, y: 80, width: 360, height: 200)
         let result = MiniPlayerPlacement.dragged(frame, grab: CGPoint(x: 110, y: 230),

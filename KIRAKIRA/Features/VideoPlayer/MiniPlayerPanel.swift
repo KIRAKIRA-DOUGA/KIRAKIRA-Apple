@@ -4,9 +4,17 @@ import UIKit
 /// Keep the AVPlayerLayer at a stable resolution. Only its containing view's
 /// transform changes while dragging, pinching and springing between sizes.
 final class MiniPlayerPanel: UIView {
+    private struct PageCollapse {
+        let backdrop: UIView
+        let pageBounds: CGRect
+        let videoRect: CGRect
+    }
+
     private let shadow = UIView()
     private let content = UIView()
     private let canvas = UIView()
+    private var pageCollapse: PageCollapse?
+    var isCollapsing: Bool { pageCollapse != nil }
     private let buffering = UIActivityIndicatorView(style: .medium)
     private let controls = UIView()
     private let closeButton = MiniPlayerButton("xmark", label: .close)
@@ -101,6 +109,108 @@ final class MiniPlayerPanel: UIView {
 
     func unmount(_ video: AVPlayerLayer) {
         if video.superlayer === canvas.layer { video.removeFromSuperlayer() }
+        finishCollapse()
+    }
+
+    private func makeBackdrop(pageBounds: CGRect, hostRect: CGRect, snapshot: UIView) -> UIView {
+        let backdrop = UIView(frame: CGRect(origin: .zero, size: pageBounds.size))
+        backdrop.isUserInteractionEnabled = false
+        snapshot.frame = backdrop.bounds
+        backdrop.addSubview(snapshot)
+        // Cover the player box so inline controls or danmaku in letterbox bars vanish immediately.
+        let cover = UIView(frame: hostRect)
+        cover.backgroundColor = .black
+        backdrop.addSubview(cover)
+        content.insertSubview(backdrop, belowSubview: canvas)
+        return backdrop
+    }
+
+    func beginCollapse(
+        pageBounds: CGRect, videoRect: CGRect, hostRect: CGRect,
+        snapshot: UIView, startFrame: CGRect, radius: CGFloat
+    ) {
+        finishCollapse()
+        let backdrop = makeBackdrop(pageBounds: pageBounds, hostRect: hostRect, snapshot: snapshot)
+        pageCollapse = PageCollapse(backdrop: backdrop, pageBounds: pageBounds, videoRect: videoRect)
+
+        let scale = startFrame.width / pageBounds.width
+        center = CGPoint(x: startFrame.midX, y: startFrame.midY)
+        bounds.size = startFrame.size
+        content.frame = bounds
+        content.layer.cornerRadius = radius
+        content.layer.borderWidth = 0
+        layer.cornerRadius = radius
+        shadow.frame = bounds
+        shadow.layer.cornerRadius = radius
+        shadow.alpha = isTucked ? 0 : min(radius / 24, 1)
+
+        backdrop.bounds = CGRect(origin: .zero, size: pageBounds.size)
+        backdrop.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        backdrop.transform = CGAffineTransform(scaleX: scale, y: scale)
+
+        canvas.center = CGPoint(
+            x: (videoRect.midX - pageBounds.minX) * scale,
+            y: (videoRect.midY - pageBounds.minY) * scale
+        )
+        canvas.transform = CGAffineTransform(scaleX: scale, y: scale)
+        buffering.center = canvas.center
+    }
+
+    func beginExpand(
+        pageBounds: CGRect, videoRect: CGRect, hostRect: CGRect, snapshot: UIView
+    ) {
+        finishCollapse()
+        let backdrop = makeBackdrop(pageBounds: pageBounds, hostRect: hostRect, snapshot: snapshot)
+        pageCollapse = PageCollapse(backdrop: backdrop, pageBounds: pageBounds, videoRect: videoRect)
+
+        let scale = bounds.width / videoRect.width
+        backdrop.bounds = CGRect(origin: .zero, size: pageBounds.size)
+        backdrop.center = CGPoint(
+            x: (pageBounds.midX - videoRect.minX) * scale,
+            y: (pageBounds.midY - videoRect.minY) * scale
+        )
+        backdrop.transform = CGAffineTransform(scaleX: scale, y: scale)
+    }
+
+    func expandToPage(_ frame: CGRect) {
+        guard let collapse = pageCollapse else { return }
+        let pageScale = frame.width / collapse.pageBounds.width
+        let videoScale = collapse.videoRect.width * pageScale / canvas.bounds.width
+
+        center = CGPoint(x: frame.midX, y: frame.midY)
+        bounds.size = frame.size
+        content.frame = bounds
+        content.layer.cornerRadius = 0
+        content.layer.borderWidth = 0
+        layer.cornerRadius = 0
+        shadow.frame = bounds
+        shadow.layer.cornerRadius = 0
+        shadow.alpha = 0
+        collapse.backdrop.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        collapse.backdrop.transform = CGAffineTransform(scaleX: pageScale, y: pageScale)
+        canvas.center = CGPoint(
+            x: (collapse.videoRect.midX - collapse.pageBounds.minX) * pageScale,
+            y: (collapse.videoRect.midY - collapse.pageBounds.minY) * pageScale
+        )
+        canvas.transform = CGAffineTransform(scaleX: videoScale, y: videoScale)
+        buffering.center = canvas.center
+    }
+
+    func finishCollapse() {
+        pageCollapse?.backdrop.removeFromSuperview()
+        pageCollapse = nil
+    }
+
+    /// Current live video frame in the enclosing stage's coordinates, even mid-collapse.
+    func visibleVideoFrame() -> CGRect {
+        let panelFrame = (layer.presentation() ?? layer).frame
+        let canvasFrame = (canvas.layer.presentation() ?? canvas.layer).frame
+        return CGRect(
+            x: panelFrame.minX + canvasFrame.minX,
+            y: panelFrame.minY + canvasFrame.minY,
+            width: canvasFrame.width,
+            height: canvasFrame.height
+        )
     }
 
     func place(_ rect: CGRect, radius: CGFloat) {
@@ -121,6 +231,13 @@ final class MiniPlayerPanel: UIView {
         buffering.center = canvas.center
         let scale = size.width / canvas.bounds.width
         canvas.transform = CGAffineTransform(scaleX: scale, y: scale)
+        if let collapse = pageCollapse {
+            collapse.backdrop.center = CGPoint(
+                x: (collapse.pageBounds.midX - collapse.videoRect.minX) * scale,
+                y: (collapse.pageBounds.midY - collapse.videoRect.minY) * scale
+            )
+            collapse.backdrop.transform = CGAffineTransform(scaleX: scale, y: scale)
+        }
     }
 
     func activateControls(for playback: PictureInPictureCoordinator.Playback) {

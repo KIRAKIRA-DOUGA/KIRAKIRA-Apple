@@ -110,12 +110,6 @@ struct MiniPlayerPlacement: Equatable {
         return edge + delta / (1 + abs(delta) / max(1, limit))
     }
 
-    static func pullScale(progress: CGFloat, startWidth: CGFloat, dockWidth: CGFloat) -> CGFloat {
-        let t = min(1, max(0, progress))
-        let destination = min(0.88, max(0.5, dockWidth / max(1, startWidth)))
-        return 1 - (1 - destination) * t * (2 - t)
-    }
-
     static func relativeVelocity(_ velocity: CGPoint, from start: CGRect, to end: CGRect) -> CGVector {
         func component(_ speed: CGFloat, _ distance: CGFloat) -> CGFloat {
             abs(distance) < 12 ? 0 : min(12, max(-6, speed / distance))
