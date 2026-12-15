@@ -10,7 +10,6 @@ struct UserView: View {
     @State private var reloadID: UUID?
     @State private var avatarTransitionSource = ZoomTransitionSource()
 
-    @State private var showingView: UserViewTab = .videos
     @State private var isShowingEditProfile = false
     @State private var isShowingBlockConfirmation = false
     @State private var isShowingHideConfirmation = false
@@ -51,12 +50,10 @@ struct UserView: View {
                 reloadID = UUID()
             }
         }
-        .sheet(
-            isPresented: $isShowingEditProfile,
+        .settingsSheet(
+            isPresented: $isShowingEditProfile, services: services, initialDestination: .profile,
             onDismiss: { reloadID = UUID() }
-        ) {
-            SettingsView(initialDestination: .profile)
-        }
+        )
         .confirmationDialog(
             String(localized: .userBlockConfirmTitle),
             isPresented: $isShowingBlockConfirmation,
@@ -109,13 +106,15 @@ struct UserView: View {
                 LoadingView()
                     .refreshable { await load(uid: uid) }
             case .success(let profile), .loading(previous: .some(let profile)):
-                profileContent(profile: profile, uid: uid)
-                    .refreshable {
-                        await load(uid: uid)
-                    }
-                    .toolbar { toolbarContent(profile: profile, uid: uid) }
-                    .ignoresSafeArea(edges: .top)
-                    .scrollEdgeEffectHidden(isBannerVisible, for: .top)
+                UserProfilePages(viewModel: viewModel, animationNamespace: animationNamespace) {
+                    profileHeader(profile: profile, uid: uid)
+                } refresh: {
+                    await load(uid: uid)
+                }
+                .id(uid)
+                .id(services.auth.session.snapshot.id)
+                .toolbar { toolbarContent(profile: profile, uid: uid) }
+                .scrollEdgeEffectHidden(isBannerVisible, for: .top)
             case .empty:
                 blockedContent(uid: uid)
             case .error(let message):
@@ -124,33 +123,6 @@ struct UserView: View {
             }
         }
 
-    }
-
-    @ViewBuilder
-    private func profileContent(profile: PublicUserProfile, uid: Int) -> some View {
-        profileScrollView(profile: profile, uid: uid) {
-            switch showingView {
-            case .videos:
-                videosContent(profile: profile, uid: uid)
-                    .transition(.opacity)
-            case .collections:
-                ContentUnavailableView(.featureNotAvailableYet, systemImage: "star")
-                    .frame(minHeight: 240)
-                    .transition(.opacity)
-            }
-        }
-        .animation(.easeInOut(duration: 0.2), value: showingView)
-    }
-
-    private func profileScrollView<Content: View>(
-        profile: PublicUserProfile,
-        uid: Int,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        ScrollView {
-            profileHeader(profile: profile, uid: uid)
-            content()
-        }
     }
 
     private func profileHeader(profile: PublicUserProfile, uid: Int) -> some View {
@@ -235,24 +207,6 @@ struct UserView: View {
             .padding()
             .textSelection(.enabled)
             .multilineTextAlignment(.center)
-
-            Picker(
-                .userTabPicker,
-                selection: Binding(
-                    get: { showingView },
-                    set: { newValue in
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            showingView = newValue
-                        }
-                    }
-                )
-            ) {
-                Text(.videos).tag(UserViewTab.videos)
-                Text(.userCollections).tag(UserViewTab.collections)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.bottom, 16)
         }
     }
 
@@ -290,38 +244,6 @@ struct UserView: View {
         .tint(.accent)
         .fontWeight(.medium)
         .controlSize(.large)
-    }
-
-    @ViewBuilder
-    private func videosContent(profile: PublicUserProfile, uid: Int) -> some View {
-        switch viewModel.videosState {
-        case .idle, .loading(previous: nil):
-            ProgressView()
-                .controlSize(.regular)
-                .frame(maxWidth: .infinity, minHeight: 160)
-        case .success(let videos), .loading(previous: .some(let videos)):
-            VideoListView(
-                videos: videos,
-                animationNamespace: animationNamespace,
-                uploaderNameOverride: profile.displayName,
-                isEmbedded: true
-            )
-        case .empty:
-            ContentUnavailableView(
-                String(localized: .userNoVideos),
-                systemImage: "play.rectangle.on.rectangle"
-            )
-            .frame(minHeight: 240)
-        case .error(let message):
-            ContentUnavailableView {
-                Label(message, systemImage: "exclamationmark.triangle")
-            } description: {
-                Button(.errorTryAgain) {
-                    Task { await load(uid: uid) }
-                }
-            }
-            .frame(minHeight: 240)
-        }
     }
 
     @ToolbarContentBuilder
@@ -456,11 +378,6 @@ struct UserView: View {
             presentLogin()
         }
     }
-}
-
-private enum UserViewTab: Hashable {
-    case videos
-    case collections
 }
 
 #Preview(traits: .commonPreviewTrait) {

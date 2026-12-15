@@ -30,6 +30,10 @@ final class VideoViewModel {
                 // The server deliberately omits the video when we blocked its uploader.
                 storedState = .empty
             } else if response.success, let video = response.video {
+                if let part = video.videoPart.first, part.m3u8URL == nil {
+                    storedState = .error(APIError.invalidURL.localizedDescription)
+                    return
+                }
                 storedState = .success(video)
             } else {
                 storedState = .error(String(localized: .errorRequestFailed))

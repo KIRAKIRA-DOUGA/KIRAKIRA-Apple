@@ -9,7 +9,8 @@ final class VideoPlaybackModel {
     private(set) var elapsed: Double = 0
     private var playbackIsPlaying = false
     private(set) var isAdvancing = false
-    private(set) var canPlay = false
+    private(set) var hasEnded = false
+    private(set) var canPlay: Bool
     private(set) var canSeek = false
     private var scrubbing = false
     private(set) var controlsVisible = true
@@ -28,7 +29,8 @@ final class VideoPlaybackModel {
         get { playbackIsPlaying }
         set {
             if newValue {
-                if let duration, elapsed >= duration { progress = 0 }
+                if let duration, hasEnded || elapsed >= duration { progress = 0 }
+                hasEnded = false
                 player.play()
             } else {
                 player.pause()
@@ -55,6 +57,7 @@ final class VideoPlaybackModel {
         set {
             guard canSeek, let duration, newValue.isFinite else { return }
             elapsed = min(max(newValue, 0), 1) * duration
+            hasEnded = elapsed >= duration
             pendingSeek = elapsed
             seekToPendingPosition()
             showControls()
@@ -66,6 +69,16 @@ final class VideoPlaybackModel {
 
     init(player: AVPlayer) {
         self.player = player
+        canPlay = Self.hasPlayableItem(player)
+    }
+
+    private static func hasPlayableItem(_ player: AVPlayer) -> Bool {
+        guard let item = player.currentItem else { return false }
+        return item.status != .failed && player.status != .failed
+    }
+
+    func markEnded() {
+        hasEnded = true
     }
 
     isolated deinit {
@@ -73,15 +86,20 @@ final class VideoPlaybackModel {
         if let timeObserver {
             player.removeTimeObserver(timeObserver)
             player.cancelPendingPrerolls()
-            player.pause()
         }
     }
 
     func start() {
-        guard timeObserver == nil else { return }
+        guard timeObserver == nil else {
+            showControls()
+            return
+        }
         observations = [
             player.observe(\.status, options: [.initial, .new]) { [weak self] _, _ in
-                Task { @MainActor [weak self] in self?.preloadIfReady() }
+                Task { @MainActor [weak self] in
+                    self?.preloadIfReady()
+                    self?.refresh()
+                }
             },
             player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] _, _ in
                 Task { @MainActor [weak self] in self?.refresh() }
@@ -113,10 +131,10 @@ final class VideoPlaybackModel {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
         player.cancelPendingPrerolls()
-        player.pause()
         scrubbing = false
         playbackIsPlaying = false
         isAdvancing = false
+        hasEnded = false
         canPlay = false
         canSeek = false
         if seekID != nil { player.currentItem?.cancelPendingSeeks() }
@@ -153,12 +171,16 @@ final class VideoPlaybackModel {
 
     func toggleControls() {
         if controlsVisible && !voiceOverEnabled {
-            hideTask?.cancel()
-            hideTask = nil
-            controlsVisible = false
+            hideControls()
         } else {
             showControls()
         }
+    }
+
+    func hideControls() {
+        hideTask?.cancel()
+        hideTask = nil
+        controlsVisible = false
     }
 
     func showControls() {
@@ -172,7 +194,6 @@ final class VideoPlaybackModel {
         guard timeObserver != nil, !didPreload, player.status == .readyToPlay else { return }
         didPreload = true
         if player.timeControlStatus == .paused { player.preroll(atRate: 1, completionHandler: nil) }
-        refresh()
     }
 
     private func refresh() {
@@ -180,13 +201,14 @@ final class VideoPlaybackModel {
         let wasAdvancing = isAdvancing
         let seconds = player.currentItem?.duration.seconds ?? .nan
         duration = seconds.isFinite && seconds > 0 ? seconds : nil
-        canPlay = player.currentItem != nil && player.currentItem?.status != .failed
+        canPlay = Self.hasPlayableItem(player)
         canSeek = duration != nil && player.currentItem?.status == .readyToPlay
         playbackIsPlaying = player.timeControlStatus != .paused
         isAdvancing = player.timeControlStatus == .playing
         if !isScrubbing && seekID == nil && pendingSeek == nil {
             let position = player.currentTime().seconds
             elapsed = position.isFinite ? max(0, position) : 0
+            if hasEnded, isAdvancing, let duration, elapsed < duration { hasEnded = false }
         }
         if (wasAdvancing && !isAdvancing) || voiceOverEnabled {
             showControls()

@@ -43,6 +43,7 @@ private struct BlockingOverviewList: View {
                 categoryRow(.block)
                 categoryRow(.hide)
             }
+
             Section(.blockingContent) {
                 categoryRow(.tag)
                 categoryRow(.keyword)

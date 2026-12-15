@@ -2,6 +2,8 @@ import SwiftUI
 
 struct VideoDetailToolbar: ToolbarContent {
     let showsClose: Bool
+    let canCollapse: Bool
+    let transitioning: Bool
     let showsDetails: Bool
     let onClose: () -> Void
     let onShowDetails: () -> Void
@@ -9,7 +11,9 @@ struct VideoDetailToolbar: ToolbarContent {
     var body: some ToolbarContent {
         if showsClose {
             ToolbarItem(placement: .cancellationAction) {
-                Button(role: .close, action: onClose)
+                Button(canCollapse ? .playbackCollapse : .close, systemImage: "chevron.backward", action: onClose)
+                    .labelStyle(.iconOnly)
+                    .disabled(transitioning)
             }
         }
         if showsDetails {

@@ -6,19 +6,23 @@ struct ProfileToolbarItem: ToolbarContent {
     private var authManager: AuthManager { services.auth }
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button(action: { selectTab(.me) }) {
-                if authManager.isAuthenticated {
+        if authManager.isAuthenticated {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    selectTab(.me)
+                } label: {
                     UserAvatarView(imageId: authManager.currentAccount?.avatar)
-                        .frame(width: 32, height: 32)
-                } else {
-                    Image(systemName: "person.crop.circle")
+                        .frame(width: 36, height: 36)
+                }
+                .accessibilityLabel(.maintabMy)
+            }
+            .contentMarginsRemoved()
+        } else {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(.maintabMy, systemImage: "person.crop.circle") {
+                    selectTab(.me)
                 }
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .buttonSizing(.fitted)
         }
-        .sharedBackgroundVisibility(.hidden)
     }
 }

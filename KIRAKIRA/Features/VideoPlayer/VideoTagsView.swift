@@ -3,25 +3,31 @@ import SwiftUI
 
 struct VideoTagsView: View {
     let tags: [VideoTag]
+    let onOpenTag: (Int) -> Void
     @Environment(\.locale) private var locale
 
     var body: some View {
-        HFlow(alignment: .top, itemSpacing: 8, rowSpacing: 8) {
+        HFlow(alignment: .top, itemSpacing: 14, rowSpacing: 0) {
             ForEach(tags) { tag in
-                NavigationLink {
-                    TagView(tag: tag)
+                let name = tag.displayName(locale: locale)
+                Button {
+                    onOpenTag(tag.id)
                 } label: {
-                    Text(verbatim: tag.displayName(locale: locale))
-                        .font(.subheadline)
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Color(.secondarySystemFill), in: Capsule())
-                        .contentShape(Capsule())
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        if !name.hasPrefix("#") {
+                            Text(verbatim: "#").fontWeight(.semibold)
+                        }
+                        Text(verbatim: name)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: name))
                 .accessibilityHint(Text(.tagOpenHint))
             }
         }
@@ -49,7 +55,7 @@ private enum VideoTagsPreview {
 
 #Preview("简体 · 窄屏", traits: .sizeThatFitsLayout) {
     NavigationStack {
-        VideoTagsView(tags: VideoTagsPreview.tags)
+        VideoTagsView(tags: VideoTagsPreview.tags) { _ in }
             .padding()
     }
     .frame(width: 320, height: 240)
@@ -57,7 +63,7 @@ private enum VideoTagsPreview {
 }
 
 #Preview("English · Dark", traits: .sizeThatFitsLayout) {
-    VideoTagsView(tags: VideoTagsPreview.tags)
+    VideoTagsView(tags: VideoTagsPreview.tags) { _ in }
         .padding()
         .frame(width: 480)
         .environment(\.locale, Locale(identifier: "en-US"))
@@ -65,7 +71,7 @@ private enum VideoTagsPreview {
 }
 
 #Preview("繁體 · 輔助功能字體", traits: .sizeThatFitsLayout) {
-    VideoTagsView(tags: VideoTagsPreview.tags)
+    VideoTagsView(tags: VideoTagsPreview.tags) { _ in }
         .padding()
         .frame(width: 320)
         .environment(\.locale, Locale(identifier: "zh-Hant"))
@@ -75,7 +81,7 @@ private enum VideoTagsPreview {
 #Preview("Empty", traits: .sizeThatFitsLayout) {
     VStack(spacing: 16) {
         if ![VideoTag]().isEmpty {
-            VideoTagsView(tags: [])
+            VideoTagsView(tags: []) { _ in }
         }
     }
     .padding()

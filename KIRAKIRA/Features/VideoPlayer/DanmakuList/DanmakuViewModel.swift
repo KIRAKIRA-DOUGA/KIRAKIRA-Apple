@@ -4,6 +4,7 @@ import Foundation
 @Observable
 final class DanmakuViewModel {
     private var storedState: LoadingState<[DanmakuDTO]> = .idle
+    private(set) var contentRevision = 0
     private var session: AuthSession?
     private var loadedSessionID: UUID?
 
@@ -26,6 +27,7 @@ final class DanmakuViewModel {
             )
             try Task.checkCancellation()
             guard session.snapshot.id == snapshot.id else { return }
+            contentRevision += 1
             storedState = response.danmaku.isEmpty ? .empty : .success(response.danmaku)
         } catch is CancellationError {
             guard session.snapshot.id == snapshot.id else { return }

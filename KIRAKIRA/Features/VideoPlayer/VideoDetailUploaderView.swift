@@ -3,14 +3,14 @@ import SwiftUI
 struct VideoDetailUploaderView: View {
     @Environment(AppServices.self) private var services
     let uploader: VideoItem.UploaderInfoDTO?
-    let animationNamespace: Namespace.ID
+    let onOpenUser: (Int) -> Void
     let onShowLogin: () -> Void
 
     var body: some View {
         HStack {
             if let uploader {
-                NavigationLink {
-                    UserView(uid: uploader.uid, animationNamespace: animationNamespace)
+                Button {
+                    onOpenUser(uploader.uid)
                 } label: {
                     HStack(spacing: 12) {
                         UserAvatarView(imageId: uploader.avatar)

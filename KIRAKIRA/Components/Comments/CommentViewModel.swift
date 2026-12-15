@@ -4,6 +4,7 @@ import Foundation
 @Observable
 final class CommentViewModel {
     private var storedState: LoadingState<[VideoCommentDTO]> = .idle
+    private(set) var contentRevision = 0
     private var session: AuthSession?
     private var loadedSessionID: UUID?
 
@@ -26,6 +27,7 @@ final class CommentViewModel {
             )
             try Task.checkCancellation()
             guard session.snapshot.id == snapshot.id else { return }
+            contentRevision += 1
             storedState = response.videoCommentList.isEmpty ? .empty : .success(response.videoCommentList)
         } catch is CancellationError {
             guard session.snapshot.id == snapshot.id else { return }

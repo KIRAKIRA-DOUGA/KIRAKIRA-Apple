@@ -6,8 +6,6 @@ extension EnvironmentValues {
 }
 
 struct VideoListView: View {
-    @Environment(\.openVideo) private var openVideo
-    @Environment(\.isInsideVideoPlayer) private var isInsideVideoPlayer
     @AppSetting(\.videoDisplayStyle) private var videoDisplayStyle
     let videos: [ThumbVideoItem]
     let animationNamespace: Namespace.ID
@@ -46,9 +44,7 @@ struct VideoListView: View {
         case .row:
             LazyVStack(spacing: 0) {
                 ForEach(videos) { video in
-                    Button {
-                        play(video)
-                    } label: {
+                    VideoCardButton(videoID: video.videoId, imageID: video.image, style: videoDisplayStyle) {
                         videoContent(for: video, style: .row)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
@@ -70,9 +66,7 @@ struct VideoListView: View {
                 spacing: 16
             ) {
                 ForEach(videos) { video in
-                    Button {
-                        play(video)
-                    } label: {
+                    VideoCardButton(videoID: video.videoId, imageID: video.image, style: videoDisplayStyle) {
                         videoContent(for: video, style: videoDisplayStyle)
                             .frame(alignment: .top)
                     }
@@ -87,9 +81,7 @@ struct VideoListView: View {
     private var rowList: some View {
         List {
             ForEach(videos) { video in
-                Button {
-                    play(video)
-                } label: {
+                VideoCardButton(videoID: video.videoId, imageID: video.image, style: videoDisplayStyle) {
                     videoContent(for: video, style: .row)
                         .alignmentGuide(.listRowSeparatorLeading) { _ in
                             128 + 8  // Image width + spacing
@@ -109,9 +101,7 @@ struct VideoListView: View {
                 spacing: 16
             ) {
                 ForEach(videos) { video in
-                    Button {
-                        play(video)
-                    } label: {
+                    VideoCardButton(videoID: video.videoId, imageID: video.image, style: videoDisplayStyle) {
                         videoContent(for: video, style: videoDisplayStyle)
                             .frame(alignment: .top)
                     }
@@ -135,20 +125,10 @@ struct VideoListView: View {
 
     @ViewBuilder
     private func videoContent(for video: ThumbVideoItem, style: ViewStyle) -> some View {
-        let content = VideoListItemView(
+        VideoListItemView(
             video: video,
             style: style,
             uploaderNameOverride: uploaderNameOverride
-        )
-        content
-            .matchedTransitionSource(id: AnimationTransitionSource.video(video.videoId), in: animationNamespace)
-    }
-
-    private func play(_ video: ThumbVideoItem) {
-        // Inside the player this card is not a source of the cover's zoom, as in `MyHistoryView`.
-        openVideo(
-            videoId: video.videoId,
-            transitionSource: isInsideVideoPlayer ? .none : .video(video.videoId)
         )
     }
 }

@@ -4,17 +4,25 @@ struct DanmakuView: View {
     @Environment(AppServices.self) private var services
     let videoId: Int
     let danmakuViewModel: DanmakuViewModel
+    let scrollState: PageScrollState<String>
+    let isActive: Bool
 
     var body: some View {
-        List(danmakuViewModel.state.value ?? []) { danmakuItem in
+        PageList(
+            items: danmakuViewModel.state.value ?? [], state: scrollState,
+            revision: danmakuViewModel.contentRevision, isActive: isActive
+        ) {
+            EmptyView()
+        } row: { item in
             HStack {
-                Text(danmakuItem.time, format: .timeInterval)
+                Text(item.time, format: .timeInterval)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text(danmakuItem.text)
+                Text(item.text)
                     .textSelection(.enabled)
             }
+            .padding(.vertical, 10)
         }
         .overlay {
             switch danmakuViewModel.state {
@@ -29,8 +37,6 @@ struct DanmakuView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: danmakuViewModel.state)
-        .listStyle(.plain)
-        .scrollBounceBehavior(.always, axes: .vertical)
         .refreshable {
             await danmakuViewModel.fetch(of: videoId, apiService: services.apiService, session: services.auth.session)
         }

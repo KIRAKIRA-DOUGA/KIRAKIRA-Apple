@@ -53,12 +53,13 @@ nonisolated struct VideoPartDTO: Codable, Identifiable {
     let videoPartTitle: String
     let link: String
 
-    var mpdURL: URL {
-        return URL(string: link)!
-    }
+    var mpdURL: URL? { URL(string: link) }
 
-    var m3u8URL: URL {
-        return URL(string: link.replacingOccurrences(of: ".mpd", with: ".m3u8"))!
+    var m3u8URL: URL? {
+        guard let url = URL(string: link.replacingOccurrences(of: ".mpd", with: ".m3u8")),
+            url.scheme != nil, url.isFileURL || url.host()?.isEmpty == false
+        else { return nil }
+        return url
     }
 }
 

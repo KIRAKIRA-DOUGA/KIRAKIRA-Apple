@@ -15,7 +15,11 @@ struct VideoDetailPrimaryPane<Player: View, Info: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            playerContainer
+            playerSize
+                .overlay { player() }
+                .background(.black, ignoresSafeAreaEdges: playerBackgroundSafeAreaEdges)
+                .ignoresSafeArea(edges: ignoresTopSafeArea ? .top : [])
+                .layoutPriority(1)
             if splitAxis == .horizontal {
                 info()
             }
@@ -24,27 +28,15 @@ struct VideoDetailPrimaryPane<Player: View, Info: View>: View {
     }
 
     @ViewBuilder
-    private var playerContainer: some View {
+    private var playerSize: some View {
         if splitAxis == .horizontal {
-            styledPlayer(
-                Color.clear
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .frame(maxWidth: .infinity)
-                    .frame(maxHeight: horizontalMaxPlayerHeight)
-                    .overlay { player() }
-            )
+            Color.clear
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .frame(maxHeight: horizontalMaxPlayerHeight)
         } else {
-            styledPlayer(
-                player()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-            )
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-    }
-
-    private func styledPlayer<Content: View>(_ content: Content) -> some View {
-        content
-            .background(.black, ignoresSafeAreaEdges: playerBackgroundSafeAreaEdges)
-            .ignoresSafeArea(edges: ignoresTopSafeArea ? .top : [])
-            .layoutPriority(1)
     }
 }

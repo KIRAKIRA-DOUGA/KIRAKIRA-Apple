@@ -4,7 +4,6 @@ struct MyHistoryView: View {
     let animationNamespace: Namespace.ID
 
     @Environment(\.calendar) private var calendar
-    @Environment(\.openVideo) private var openVideo
     @Environment(\.presentLogin) private var presentLogin
     @Environment(AppServices.self) private var services
 
@@ -92,14 +91,8 @@ struct MyHistoryView: View {
             ForEach(sections) { section in
                 Section {
                     ForEach(section.items) { item in
-                        Button {
-                            play(item)
-                        } label: {
+                        VideoCardButton(videoID: item.videoId, imageID: item.image, style: .row) {
                             HistoryVideoItemView(item: item)
-                                .matchedTransitionSource(
-                                    id: AnimationTransitionSource.video(item.videoId),
-                                    in: animationNamespace
-                                )
                         }
                         .buttonStyle(.plain)
                         .alignmentGuide(.listRowSeparatorLeading) { _ in
@@ -116,10 +109,6 @@ struct MyHistoryView: View {
 
     private func openLogin() {
         presentLogin()
-    }
-
-    private func play(_ item: BrowsingHistoryItem) {
-        openVideo(videoId: item.videoId, transitionSource: .video(item.videoId))
     }
 }
 

@@ -20,12 +20,27 @@ enum CFImageURLBuilder {
 
 struct CFImageView: View {
     let imageId: String?
+    private static let widths = [240, 480, 720, 1080, 2160]
+
+    /// Reuse a decoded thumbnail without starting a disk read or another download during a zoom.
+    static func cachedImage(for imageId: String?, cache: ImageCache = .default) -> UIImage? {
+        guard let imageId, !imageId.isEmpty else { return nil }
+        for width in widths.reversed().map(Optional.some) + [nil] {
+            if let url = CFImageURLBuilder.url(for: imageId, pixelWidth: width),
+                let image = cache.retrieveImageInMemoryCache(forKey: url.cacheKey) {
+                return image
+            }
+        }
+        return nil
+    }
 
     @Environment(\.displayScale) var displayScale
 
     var body: some View {
         GeometryReader { geometry in
-            KFImage(buildURL(for: geometry.size, lowResolution: false))
+            let pixels = ceil(geometry.size.width * displayScale)
+            let width = Self.widths.first { pixels < CGFloat($0) }
+            KFImage(CFImageURLBuilder.url(for: imageId, pixelWidth: width))
                 .placeholder {
                     Rectangle()
                         .fill(Color.gray.opacity(0.3))
@@ -34,21 +49,6 @@ struct CFImageView: View {
                 .fade(duration: 0.25)
                 .resizable(resizingMode: .stretch)
         }
-    }
-
-    /// Constructs the final Cloudflare URL with size and format variants.
-    private func buildURL(for size: CGSize, lowResolution: Bool?) -> URL? {
-        let pixelWidth: Int? =
-            switch ceil(size.width * displayScale) {
-            case 0..<240: 240
-            case 240..<480: 480
-            case 480..<720: 720
-            case 720..<1080: 1080
-            case 1080..<2160: 2160
-            default: nil
-            }
-
-        return CFImageURLBuilder.url(for: imageId, pixelWidth: pixelWidth)
     }
 }
 

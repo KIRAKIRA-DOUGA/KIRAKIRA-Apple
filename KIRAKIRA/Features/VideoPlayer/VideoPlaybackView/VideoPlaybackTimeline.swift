@@ -18,8 +18,11 @@ struct VideoPlaybackTimeline: View {
             Slider(value: $progress, in: 0...1) { editing in
                 isScrubbing = editing
             }
+            // SwiftUI forwards hidden thumbs to setSliderStyle:, which throws in the Mac idiom.
+            #if !targetEnvironment(macCatalyst)
             .sliderThumbVisibility(.hidden)
             .tint(.white)
+            #endif
             .accessibilityLabel(.videoPlaybackPosition)
             .accessibilityValue(elapsedText)
             .accessibilityAdjustableAction { direction in

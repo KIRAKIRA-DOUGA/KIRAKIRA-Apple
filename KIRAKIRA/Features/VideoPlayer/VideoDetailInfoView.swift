@@ -2,28 +2,38 @@ import SwiftUI
 
 struct VideoDetailInfoView: View {
     let video: VideoItem
-    let animationNamespace: Namespace.ID
-    @Binding var reactions: VideoDetailActions.Reactions
+    @Bindable var pageState: VideoDetailPageState
+    let isActive: Bool
+    let onOpenUser: (Int) -> Void
+    let onOpenTag: (Int) -> Void
     let onShowLogin: () -> Void
-    let onEditTags: () -> Void
 
     var body: some View {
-        ScrollView {
+        ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 16) {
                 VideoDetailUploaderView(
                     uploader: video.uploaderInfo,
-                    animationNamespace: animationNamespace,
+                    onOpenUser: onOpenUser,
                     onShowLogin: onShowLogin
                 )
                 metadata
-                VideoDetailActions(videoId: video.videoId, title: video.title, reactions: $reactions)
-                if !video.tags.isEmpty {
-                    VideoTagsView(tags: video.tags)
+                VStack(alignment: .leading, spacing: 2) {
+                    VideoDetailActions(videoId: video.videoId, title: video.title, reactions: $pageState.reactions)
+
+                    if !video.description.allSatisfy(\.isWhitespace) {
+                        Text(video.description)
+                            .textSelection(.enabled)
+                            .padding(.top, 10)
+                    }
+
+                    if !video.tags.isEmpty {
+                        VideoTagsView(tags: video.tags, onOpenTag: onOpenTag)
+                    }
                 }
-                tags
             }
             .padding()
         }
+        .modifier(PageScrollRestoration(state: pageState.infoScroll, isActive: isActive))
     }
 
     private var metadata: some View {
@@ -56,19 +66,7 @@ struct VideoDetailInfoView: View {
             .foregroundStyle(.secondary)
             .monospacedDigit()
             .contentTransition(.numericText())
-
-            Text(video.description)
-                .textSelection(.enabled)
         }
-    }
-
-    private var tags: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            Button(action: onEditTags) {
-                Text(.videoOpenTagEditor)
-            }
-        }
-        .scrollClipDisabled()
     }
 }
 

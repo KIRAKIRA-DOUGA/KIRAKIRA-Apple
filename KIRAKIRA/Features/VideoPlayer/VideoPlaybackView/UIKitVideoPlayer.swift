@@ -2,19 +2,20 @@ import AVFoundation
 import SwiftUI
 
 struct UIKitVideoPlayer: UIViewRepresentable {
-    let player: AVPlayer
+    let source: AVPlayerLayer
+    let isSource: Bool
+    let pip: PictureInPictureCoordinator
 
     func makeUIView(context: Context) -> VideoPlayerUIView {
-        let view = VideoPlayerUIView(frame: .zero)
-        view.player = player
-        return view
+        VideoPlayerUIView(frame: .zero)
     }
 
-    func updateUIView(_ uiView: VideoPlayerUIView, context: Context) {
-        uiView.player = player
+    func updateUIView(_ view: VideoPlayerUIView, context: Context) {
+        if isSource && pip.phase == .restoring { view.setNeedsLayout() }
+        view.bind(isSource ? source : nil, pip: pip)
     }
 
-    static func dismantleUIView(_ uiView: VideoPlayerUIView, coordinator: ()) {
-        uiView.player = nil
+    static func dismantleUIView(_ view: VideoPlayerUIView, coordinator: ()) {
+        view.unbind()
     }
 }

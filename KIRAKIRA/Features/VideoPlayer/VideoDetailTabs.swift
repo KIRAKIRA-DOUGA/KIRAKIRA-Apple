@@ -1,10 +1,5 @@
 import SwiftUI
-
-enum VideoDetailTab: Hashable {
-    case info
-    case comments
-    case danmakus
-}
+import UIKit
 
 struct VideoDetailTabs<Info: View>: View {
     let videoId: Int
@@ -12,70 +7,119 @@ struct VideoDetailTabs<Info: View>: View {
     let addsTopPadding: Bool
     let commentViewModel: CommentViewModel
     let danmakuViewModel: DanmakuViewModel
-    @Binding var selection: VideoDetailTab
-    @ViewBuilder let info: () -> Info
+    @Bindable var pageState: VideoDetailPageState
+    let isPresented: Bool
+    @ViewBuilder let info: (_ isActive: Bool) -> Info
+    @Environment(AppServices.self) private var services
+    @Environment(\.locale) private var locale
+    @State private var pickerHeight: CGFloat = 0
+    @State private var pickerEdge = UIScrollEdgeElementContainerInteraction()
 
-    private var activeTab: VideoDetailTab {
-        !showsInfoTab && selection == .info ? .comments : selection
+    private struct Layout: Equatable {
+        let pickerHeight: CGFloat
+        let isPresented: Bool
+        let locale: Locale
     }
 
     var body: some View {
         let tabSelection = Binding(
-            get: { activeTab },
-            set: { selection = $0 }
+            get: { pageState.activeTab(showsInfoTab: showsInfoTab) },
+            set: { pageState.select($0, showsInfoTab: showsInfoTab) }
         )
+        let tabs: [VideoDetailTab] = showsInfoTab ? [.info, .comments, .danmakus] : [.comments, .danmakus]
 
-        VStack {
-            switch activeTab {
-            case .info:
-                info()
-            case .comments:
-                CommentsView(videoId: videoId, commentViewModel: commentViewModel)
-            case .danmakus:
-                DanmakuView(videoId: videoId, danmakuViewModel: danmakuViewModel)
-                    .padding(.horizontal)
-            }
-        }
-        .safeAreaBar(edge: .top) {
-            VStack {
-                Picker(.videoTabPicker, selection: tabSelection) {
-                    if showsInfoTab {
-                        Text(.videoTabInfo).tag(VideoDetailTab.info)
+        PageViewController(
+            tabs: tabs, selection: tabSelection,
+            layout: Layout(pickerHeight: pickerHeight, isPresented: isPresented, locale: locale),
+            pickerEdge: pickerEdge
+        ) { [pickerHeight, services, locale] tab, selected in
+            page(tab, isActive: isPresented && selected)
+                .safeAreaBar(edge: .top) {
+                    // Reserve the fixed picker's actual height inside this page's scroll-edge context.
+                    VStack(spacing: 8) {
+                        Color.clear.frame(height: pickerHeight).allowsHitTesting(false)
+                        if tab == .comments { commentActions }
                     }
-                    Text(.videoTabComment).tag(VideoDetailTab.comments)
-                    Text(.videoTabDanmaku).tag(VideoDetailTab.danmakus)
                 }
-                .pickerStyle(.segmented)
-                .padding(.top, addsTopPadding ? 8 : nil)
-                .padding(.horizontal)
-
-                if activeTab == .comments {
-                    HStack {
-                        Spacer()
-
-                        Button {
-
-                        } label: {
-                            Text(verbatim: "1 / 6")
-                        }
-
-                        Button {
-
-                        } label: {
-                            Label {
-                                Text(.videoSortByTime)
-                            } icon: {
-                                Image(systemName: "arrow.down")
-                            }
-
-                        }
-                    }
-                    .font(.caption)
-                    .padding(.horizontal)
-                    .buttonStyle(.glass)
-                }
-            }
+                .scrollEdgeEffectHidden(false, for: .top)
+                .scrollEdgeEffectStyle(.soft, for: .top)
+                .environment(services)
+                .environment(\.locale, locale)
         }
-        .scrollEdgeEffectStyle(.soft, for: .top)
+        .id(tabs)
+        .id(ObjectIdentifier(pageState))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(.container, edges: .bottom)
+        .overlay(alignment: .top) {
+            PickerEdgeContainer(interaction: pickerEdge) {
+                PagePicker(title: .videoTabPicker, tabs: tabs, selection: tabSelection) { tab in
+                    switch tab {
+                    case .info: .videoTabInfo
+                    case .comments: .videoTabComment
+                    case .danmakus: .videoTabDanmaku
+                    }
+                }
+                .environment(\.locale, locale)
+            }
+            .padding(.top, addsTopPadding ? 8 : nil)
+            .padding(.horizontal)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pickerHeight = $0 }
+        }
+    }
+
+    @ViewBuilder
+    private func page(_ tab: VideoDetailTab, isActive: Bool) -> some View {
+        switch tab {
+        case .info:
+            info(isActive)
+        case .comments:
+            CommentsView(
+                videoId: videoId, commentViewModel: commentViewModel, sendContent: $pageState.commentDraft,
+                scrollState: pageState.commentsScroll, isActive: isActive
+            )
+        case .danmakus:
+            DanmakuView(
+                videoId: videoId, danmakuViewModel: danmakuViewModel,
+                scrollState: pageState.danmakuScroll, isActive: isActive
+            )
+        }
+    }
+
+    private var commentActions: some View {
+        HStack {
+            Spacer()
+            Button {} label: { Text(verbatim: "1 / 6") }
+            Button {} label: { Label(.videoSortByTime, systemImage: "arrow.down") }
+        }
+        .font(.caption)
+        .padding(.horizontal)
+        .buttonStyle(.glass)
+    }
+}
+
+/// The fixed picker is outside the individual pages' hosting hierarchies. UIKit
+/// needs the actual controls, not just the transparent space reserved below them.
+private struct PickerEdgeContainer<Content: View>: UIViewControllerRepresentable {
+    let interaction: UIScrollEdgeElementContainerInteraction
+    @ViewBuilder let content: () -> Content
+
+    func makeUIViewController(context: Context) -> UIHostingController<Content> {
+        let host = UIHostingController(rootView: content())
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        interaction.edge = .top
+        host.view.addInteraction(interaction)
+        return host
+    }
+
+    func updateUIViewController(_ host: UIHostingController<Content>, context: Context) {
+        host.rootView = content()
+    }
+
+    func sizeThatFits(
+        _ proposal: ProposedViewSize, uiViewController host: UIHostingController<Content>, context: Context
+    ) -> CGSize? {
+        guard let width = proposal.width, width.isFinite else { return nil }
+        return host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
     }
 }
