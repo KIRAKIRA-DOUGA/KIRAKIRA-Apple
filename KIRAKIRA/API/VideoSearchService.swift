@@ -13,7 +13,13 @@ protocol VideoSearchServiceProtocol {
     func searchTags(query: String) async throws -> [VideoTag]
 }
 
-struct VideoSearchService: VideoSearchServiceProtocol {
+@MainActor
+protocol TagDetailServiceProtocol {
+    func tag(id: Int) async throws -> VideoTag?
+    func searchVideos(tagIDs: [Int]) async throws -> [ThumbVideoItem]
+}
+
+struct VideoSearchService: VideoSearchServiceProtocol, TagDetailServiceProtocol {
     private let transport: any VideoSearchTransport
 
     init(transport: any VideoSearchTransport) {
@@ -58,6 +64,16 @@ struct VideoSearchService: VideoSearchServiceProtocol {
         return (response.result ?? []).filter { $0.tagId > 0 && seen.insert($0.tagId).inserted }
     }
 
+    func tag(id: Int) async throws -> VideoTag? {
+        try Task.checkCancellation()
+        guard id > 0 else { return nil }
+        let response = try await request { try await transport.tag(id: id) }
+        guard response.success, let tags = response.result, tags.allSatisfy({ $0.tagId == id }) else {
+            throw VideoSearchError.rejected
+        }
+        return tags.first
+    }
+
     private func request<T>(_ operation: () async throws -> T) async throws -> T {
         do {
             let result = try await operation()
@@ -73,6 +89,7 @@ struct VideoSearchService: VideoSearchServiceProtocol {
 
 @MainActor
 protocol VideoSearchTransport {
+    func tag(id: Int) async throws -> VideoTagSearchResponseDTO
     func searchVideos(keyword: String) async throws -> KeywordVideoSearchResponseDTO
     func searchVideos(tagIDs: [Int]) async throws -> TagVideoSearchResponseDTO
     func searchTags(query: String) async throws -> VideoTagSearchResponseDTO
@@ -85,6 +102,11 @@ struct APIVideoSearchTransport: VideoSearchTransport {
     init(apiService: any APIServiceProtocol, session: AuthSession) {
         self.apiService = apiService
         self.session = session
+    }
+
+    func tag(id: Int) async throws -> VideoTagSearchResponseDTO {
+        try Task.checkCancellation()
+        return try await apiService.request(.getVideoTag(id: id), credentials: nil)
     }
 
     func searchVideos(keyword: String) async throws -> KeywordVideoSearchResponseDTO {

@@ -242,6 +242,10 @@ extension Endpoint where Response == VideoTagSearchResponseDTO {
     static func searchVideoTags(query: String) -> Self {
         .get("/video/tag/search", query: ["tagName": query])
     }
+
+    static func getVideoTag(id: Int) -> Self {
+        .post("/video/tag/get", body: SearchVideosByTagsRequestDTO(tagId: [id]))
+    }
 }
 
 // MARK: - Privacy & Invitations
