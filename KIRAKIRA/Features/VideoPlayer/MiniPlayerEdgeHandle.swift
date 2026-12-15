@@ -11,6 +11,9 @@ final class MiniPlayerEdgeHandle: UIButton {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isHidden = true
+        // Round all four corners on a wider material view and clip the outer overhang to avoid
+        // CALayer's width/2 cutoff on asymmetric `.continuous` corners with `maskedCorners`.
+        clipsToBounds = true
         accessibilityLabel = String(localized: .playbackMiniReveal)
         material.isUserInteractionEnabled = false
         material.clipsToBounds = true
@@ -44,8 +47,6 @@ final class MiniPlayerEdgeHandle: UIButton {
         let slide = animated && !isHidden && self.right == right && !UIAccessibility.isReduceMotionEnabled
         self.right = right
         bounds.size = target.size
-        material.layer.maskedCorners = right
-            ? [.layerMinXMinYCorner, .layerMinXMaxYCorner] : [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
         arrow.transform = CGAffineTransform(scaleX: right ? 1 : -1, y: 1)
         setNeedsLayout()
         let destination = CGPoint(x: target.midX, y: target.midY)
@@ -66,8 +67,14 @@ final class MiniPlayerEdgeHandle: UIButton {
     override func layoutSubviews() {
         super.layoutSubviews()
         let width = MiniPlayerPlacement.edgeWidth
-        material.frame = CGRect(x: right ? bounds.width - width : 0, y: 0, width: width, height: bounds.height)
-        arrow.center = CGPoint(x: width / 2, y: bounds.midY)
+        let overhang = MiniPlayerPlacement.edgeRadius * 2
+        material.frame = CGRect(
+            x: right ? bounds.width - width : -overhang,
+            y: 0,
+            width: width + overhang,
+            height: bounds.height
+        )
+        arrow.center = CGPoint(x: (right ? 0 : overhang) + width / 2, y: bounds.midY)
     }
 
     func beginDrag() -> CGRect {
