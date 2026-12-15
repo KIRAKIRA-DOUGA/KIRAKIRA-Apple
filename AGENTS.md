@@ -1,70 +1,88 @@
-# Repository Guidelines
+# KIRAKIRA for Apple Devices
 
-## Project Structure & Module Organization
+KIRAKIRA 的 Apple 平台客户端，用 SwiftUI 编写。本文件只记录从代码里读不出来的约定和理由。描述与代码不符时，在同一次修改里更正；改写所属段落，不在文末追加，也不写只针对某一次事故的禁令。全文保持在 16 KB 以内，超出的部分不会被 Devin 自动加载。
 
-`KIRAKIRA/` contains the SwiftUI application. `KIRAKIRAApp.swift` is the app entry point and `MainView.swift` owns top-level navigation.
+## 取舍原则
 
-- `Features/<Feature>/` holds screen-specific views and their view models, such as `Features/Settings/SettingsPrivacyView.swift` and `SettingsPrivacyViewModel.swift`. Keep feature-private helpers (small protocols, preference keys, route enums) in the feature that uses them; move them out only when a second feature needs them.
-- `Components/` holds reusable UI and shared UI state such as `LoadingState.swift`, `States/LoadingView.swift`, and `States/ErrorView.swift`.
-- `API/` holds networking: `APIService` (an `APIServiceProtocol` implementation using Alamofire), `Endpoint` (typed `Endpoint<Response>` with paths, HTTP methods, and parameter encoding), `APIError`, and feature services such as `PrivacySettingsService` with their protocols, feature error types, and service operation results such as `PrivacySaveResult`.
-- `Managers/` holds app-wide services and shared state, such as `AppServices`, `AuthManager`, `AuthSession`, `BrowsingHistoryManager`, `RelationshipStore`, and `ToastManager`.
-- `Models/` holds data types, not only backend DTOs: request/response wire types use a `DTO` suffix; domain models and business value types/enums such as `PrivacySettings`, `PrivacyItem`, and `PrivacyVisibility` also belong here. Keep this layer focused on data, identity, validation, and mapping rather than screen presentation or service workflow state.
-- Follow nearby code and the existing project structure before introducing new layering or file conventions. Small display-only extensions can live in the View file that uses them, with `fileprivate` members, as `FollowListKind` does in `UserFollowListView.swift` and the privacy enums do in `SettingsPrivacyView.swift`. Simple feature enums may also keep their display properties directly, as `Category` and `ViewStyle` do. Do not require separate `+Presentation.swift` files; split or extract code when its size or actual reuse warrants it.
-- Keep closely related small types together: service outcomes such as `PrivacySaveResult` can live in `PrivacySettingsService.swift`; screen-only helpers can live with their View or ViewModel; related data models, enums, and DTOs can share a model file, as in `DanmakuModel.swift`, `UserProfileModel.swift`, and `PrivacySettingsModel.swift`. For a cohesive group of small models, prefer the existing `<Subject>Model.swift` convention rather than creating one file per enum or DTO. For example, keep `PrivacyItem`, `PrivacyVisibility`, `PrivacySettings`, and the privacy request/response DTOs together in `PrivacySettingsModel.swift`; split only when size, distinct responsibilities, or reuse makes it useful. DTOs and domain models may share small Codable value types when their representations match; a separate DTO-to-domain copy is not required solely for folder organization.
-- `Styles/` holds format styles and preview helpers such as `.commonPreviewTrait`.
-- `Resources/` holds `Assets.xcassets`, `AppIcon.icon`, `Localizable.xcstrings`, and `InfoPlist.xcstrings`.
+- 照着邻近的代码写，先用最简单的实现。
+- 保护性的代码（额外的状态、操作标识、确认读取、兜底分支）只在出现了具体问题时才加：竞态、重复提交、数据丢失。加的时候在代码里写明它防的是什么。
+- 不为假设的情况写代码，也不把一个功能的保护机制照搬到没有同样问题的功能里。
 
-`KIRAKIRATests/` mirrors the app folders (`API/`, `Features/<Feature>/`, `Managers/`, `Models/`). Put test doubles in `KIRAKIRATests/Mocks/` and shared fixtures or async helpers in `KIRAKIRATests/Support/`. Do not leave files at the test root.
+## 项目概览
 
-Both targets use Xcode file-system synchronized groups, so adding, moving, or renaming files on disk needs no `project.pbxproj` edit. Edit the project file only for build settings, targets, or package changes.
+- 两个 target：应用 `KIRAKIRA` 和单元测试 `KIRAKIRATests`，共用 `KIRAKIRA` scheme。
+- 支持 iPhone、iPad 和 Mac Catalyst（`TARGETED_DEVICE_FAMILY = 1,2,6`），部署目标 iOS 27.2。没有原生 macOS 或 visionOS target，不写 `os(visionOS)` 分支。
+- 依赖用 Swift Package Manager 管理（Alamofire、Kingfisher、SwiftUI-Flow、VariableBlur）。只在有意升级依赖时提交 `Package.resolved` 的变化。
+- 后端 Rosales（`https://rosales.kirakira.moe`）的源码在 `/Users/aira/Documents/GitHub/KIRAKIRA-Rosales`。新增或修改 `Endpoint`、DTO 之前，先在 `src/route/router.ts` 和对应的 controller 里核对请求与响应的结构。`CodingKeys` 照抄后端的字段名，包括拼写错误，如 `privaryId`。
+- Android 客户端在 `/Users/aira/AndroidStudioProjects/KIRAKIRA-Compose`，可作为同一功能的行为参考。它的 `AGENTS.md` 不适用于本仓库。
 
-The app's Info.plist is generated from `INFOPLIST_KEY_*` build settings and merged with `KIRAKIRA/Info.plist`, which the synchronized group excludes from the target's resources. Put keys that have no `INFOPLIST_KEY_*` setting there, such as `CADisableMinimumFrameDurationOnPhone`, which lets custom animations exceed 60 Hz on ProMotion iPhones.
+## 目录与文件组织
 
-Signing comes from `Config/Signing.xcconfig`, the project-level base configuration that sets the shared `DEVELOPMENT_TEAM` used for TestFlight. Do not set `DEVELOPMENT_TEAM` in `project.pbxproj`; to sign with another team locally, put an override in the git-ignored `Config/Signing.local.xcconfig`. If Xcode's Signing & Capabilities pane writes a team back into the project file, revert that change.
+`KIRAKIRA/` 是应用本体，入口是 `KIRAKIRAApp.swift`，顶层导航在 `MainView.swift`。
 
-Swift Package Manager dependencies (Alamofire, Kingfisher, SwiftUI-Flow, VariableBlur) are pinned in `KIRAKIRA.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`.
+- `Features/<Feature>/`：页面及其 view model。
+- `Components/`：可复用的 UI 和共享的 UI 状态，如 `LoadingState.swift`、`States/ErrorView.swift`。
+- `API/`：`APIService`、带类型的 `Endpoint<Response>`、`APIError`，以及各功能的 service、协议、错误和结果类型。
+- `Managers/`：全应用共享的服务与状态，如 `AppServices`、`AuthManager`、`AuthSession`、`RelationshipStore`。
+- `Models/`：带 `DTO` 后缀的线上格式，以及领域模型和业务枚举。只管数据、标识、校验和映射，不放页面展示或流程状态。
 
-## Related Repositories
+小类型就近放，文件变大或者真的被复用了再拆：
 
-- `/Users/aira/Documents/GitHub/KIRAKIRA-Rosales` is the backend serving `https://rosales.kirakira.moe`. Check `src/route/router.ts` and its controllers for request and response shapes before adding or changing an `Endpoint` or DTO. Preserve backend field names in `CodingKeys`, including misspellings such as `privaryId`.
-- `/Users/aira/AndroidStudioProjects/KIRAKIRA-Compose` is the Android client. Use it as a behavioral reference for shared features. It has its own `AGENTS.md`; do not apply its conventions here.
+- 只有一个功能用到的协议、PreferenceKey、路由枚举留在该功能里；service 的结果类型跟 service 放在一起。
+- 一组相关的模型、枚举和 DTO 合在一个 `<Subject>Model.swift` 里（如 `PrivacySettingsModel.swift`），不要一个类型一个文件。表示相同时，DTO 和领域模型可以共用小的 Codable 值类型。
+- 只用于显示的扩展放在使用它的 View 文件里，成员标 `fileprivate`，如 `UserFollowListView.swift` 里的 `FollowListKind` 扩展。不需要单独的 `+Presentation.swift`。
 
-## Build, Test, and Development Commands
+`KIRAKIRATests/` 的目录与应用对应。新增的测试替身放 `Mocks/`，共享的 fixture 和异步辅助放 `Support/`，根目录不放文件。
 
-- `open KIRAKIRA.xcodeproj` opens the project in Xcode. Select the shared `KIRAKIRA` scheme and run with Command-R.
-- `xcodebuild -project KIRAKIRA.xcodeproj -scheme KIRAKIRA -configuration Debug -destination 'generic/platform=iOS Simulator' build` performs a command-line simulator build.
-- `xcodebuild test -project KIRAKIRA.xcodeproj -scheme KIRAKIRA -destination 'platform=iOS Simulator,name=<installed iPhone>'` runs the unit tests. List installed simulators with `xcrun simctl list devices available`.
-- `xcodebuild -project KIRAKIRA.xcodeproj -scheme KIRAKIRA -configuration Debug analyze` runs Xcode's static analyzer.
-- `xcodebuild -resolvePackageDependencies -project KIRAKIRA.xcodeproj` refreshes the pinned Swift package graph.
+工程配置：
 
-The app targets iPhone, iPad, and Mac Catalyst (`TARGETED_DEVICE_FAMILY = 1,2,6`) with an iOS 27.2 deployment target. There is no native visionOS or macOS target, so avoid adding `os(visionOS)` branches. Keep `Package.resolved` changes only when intentionally updating dependencies. Result bundles (`*.xcresult/`) are git-ignored; write them outside the repository or let Xcode manage them.
+- 两个 target 都使用文件系统同步分组，增删、移动、重命名文件不需要改 `project.pbxproj`。只有改构建设置、target 或包依赖时才动它。
+- Info.plist 由 `INFOPLIST_KEY_*` 构建设置生成，再与 `KIRAKIRA/Info.plist` 合并。没有对应构建设置的键才写进后者，如 `CADisableMinimumFrameDurationOnPhone`。
+- 签名来自 `Config/Signing.xcconfig` 里的共享 `DEVELOPMENT_TEAM`（用于 TestFlight）。不在 `project.pbxproj` 里设置团队；本地换团队时，在已被 git 忽略的 `Config/Signing.local.xcconfig` 里覆盖。Xcode 如果把团队写回了工程文件，撤销那处改动。
 
-## Coding Style & Naming Conventions
+## 构建与验证
 
-Use four-space indentation and standard Swift formatting: opening braces on the declaration line and trailing commas in multiline arguments when they improve diffs. Keep files focused, but follow existing practice by grouping closely related small types and extensions instead of enforcing one type per file. Name types in `UpperCamelCase` and properties/functions in `lowerCamelCase`. Match established suffixes such as `View`, `ViewModel`, `Manager`, `Service`, `Model`, and `DTO`. No SwiftLint or SwiftFormat configuration is committed, so use Xcode formatting and remove warnings before review.
+```sh
+# 模拟器构建
+xcodebuild -project KIRAKIRA.xcodeproj -scheme KIRAKIRA -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' build
 
-## Concurrency
+# 单个测试 suite；已安装的模拟器用 xcrun simctl list devices available 查
+xcodebuild test -project KIRAKIRA.xcodeproj -scheme KIRAKIRA \
+  -destination 'platform=iOS Simulator,name=<已安装的 iPhone>' \
+  -only-testing:KIRAKIRATests/<Suite>
+```
 
-The app and test targets build in Swift 5 language mode with `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, and the app also enables approachable concurrency. Every declaration is therefore main-actor isolated unless marked otherwise.
+- 从能回答问题的最小检查开始。文档和文案改动看 diff 就够；代码改动跑一次模拟器构建，动到已有测试覆盖的逻辑时再跑对应的 suite。全量测试留给大范围改动、发版检查或明确的要求。
+- 汇报时写清楚实际执行了什么、还有什么没验证。构建通过或测试数量不能说明用户流程可用；原生动画、alert、VoiceOver 和下拉手势只能在设备或预览里确认，没看过就写「未验证」。
+- `*.xcresult/` 已被 git 忽略，结果包写到仓库外。
 
-- View models are `@MainActor @Observable final class`. Keep UI state on the main actor.
-- Mark value types that are decoded, encoded, or passed into `APIService` or other actors as `nonisolated` (and `Sendable` where possible), as the privacy models do.
-- Use actors for shared mutable services, and prefer structured concurrency (`async`/`await`, `.task`) over `DispatchQueue`.
-- Inject dependencies through protocols with production defaults, such as `init(service: (any PrivacySettingsServiceProtocol)? = nil)`, so tests can substitute mocks without touching singletons.
+## 代码风格
 
-When initializing `@State` in a view initializer, prefer direct assignment such as `username = account?.username ?? ""` over `_username = State(wrappedValue: ...)` or `State(initialValue:)`. Declare the state without a default and initialize it once. Keep explicit backing-storage initialization when direct assignment would write to already initialized storage, including optional state with an implicit `nil` default.
+- 四空格缩进，行宽 120，见 `.editorconfig` 和 `.swift-format`。现有文件并非都通过 `swift-format lint`，所以只让自己改动的行符合约定，不整文件重排格式。
+- 提交审查前清掉编译警告。
+- 在 View 的初始化器里初始化 `@State` 时，声明不带默认值，然后直接赋值一次，如 `username = account?.username ?? ""`，不写 `_username = State(wrappedValue:)`。只有直接赋值会写入已初始化的存储时（包括隐式默认为 `nil` 的可选状态），才显式初始化 backing storage。
 
-## Refresh and Cancellation Handling
+## 并发
 
-Treat task cancellation as control flow, not as a user-visible request failure. `URLSession` can report a cancelled request as `URLError.cancelled`; `APIService` normalizes that error to `CancellationError` so every feature receives the same cancellation type. Do not show `error.localizedDescription` for cancellation, because it produces messages such as “Cancelled” or “已取消”.
+两个 target 都是 Swift 5 语言模式，设置了 `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` 并开启 approachable concurrency。任何声明默认都隔离在主 actor 上，除非另行标注。
 
-Use the existing `LoadingState` pattern in view models shared by `.task` and `.refreshable`:
+- View model 写成 `@MainActor @Observable final class`，UI 状态留在主 actor。
+- 需要编解码或跨 actor 传递的值类型标 `nonisolated`，能 `Sendable` 就标上，参考 `PrivacySettingsModel.swift`。
+- 新代码用结构化并发（`async`/`await`、`.task`），不用 `DispatchQueue`。需要离开主线程的共享可变状态用 actor，如 `DanmakuRenderer`。
+- 依赖以协议类型从初始化器传入，`AppServices` 经环境下发。测试可以直接换成 mock，不碰单例。
+
+## 加载、刷新与取消
+
+任务取消是控制流，不是要展示给用户的失败。`APIService` 会把 `URLError.cancelled` 统一转成 `CancellationError`；不要对取消显示 `error.localizedDescription`，否则界面上会出现「已取消」。
+
+`.task` 和 `.refreshable` 共用的 view model 使用 `LoadingState`：
 
 ```swift
 state.beginLoading()
 
 do {
-    // Perform the request and update state.
+    // 发请求并更新 state
 } catch is CancellationError {
     state.cancelLoading()
 } catch {
@@ -72,65 +90,66 @@ do {
 }
 ```
 
-`cancelLoading()` restores previously loaded content when available and returns an initial cancelled load to `.idle`. Catch `CancellationError` before a general `catch`. For ordinary pull-to-refresh flows, follow this pattern rather than adding generation counters: counters ignore stale results but do not cancel their underlying requests and can make loading-state restoration inconsistent. Introduce explicit task ownership or latest-request-wins logic only when the feature genuinely permits overlapping requests and documents that behavior.
+`cancelLoading()` 在有旧内容时恢复旧内容，首次加载被取消则回到 `.idle`。带会话检查的完整写法参考 `HomeVideoViewModel`。
 
-For ordinary full-page loading, reuse `Components/States/LoadingView.swift`, as `HomeView` does, rather than introducing a labeled spinner or extra loading copy. Refreshes should keep existing content visible when available. Read-only requests (initial loads, refreshes, retries, and synchronization reads) must not hide the back button, disable the close button, or block interactive dismissal. Let users leave immediately and handle cancellation and late results through the existing task lifecycle.
+- 整页加载用 `Components/States/LoadingView.swift`，整页错误用 `Components/States/ErrorView.swift`，不另做带文字的 spinner 或带重试按钮的 `ContentUnavailableView`。`ErrorView` 通过 `@Environment(\.refresh)` 重试，所以页面要提供 `.refreshable { await viewModel.load() }`。空状态和未登录状态不是错误，分开处理。
+- `.refreshable` 挂在真正的 `List` 或 `Form` 上，在闭包里直接 `await` 读取，不在里面起一个非结构化的 `Task` 然后提前返回。内容很短或为空时，用 `.scrollBounceBehavior(.always, axes: .vertical)` 保持可下拉。
+- 刷新时保留已有内容。只读请求（首次加载、刷新、重试）不隐藏返回按钮、不禁用关闭按钮、不阻止交互式关闭，用户可以随时离开。
+- 普通的加载和刷新不需要请求计数器，取消交给结构化并发。输入驱动、允许请求重叠的功能才做「最新请求生效」，如 `SearchViewModel`。
 
-For full-page error states, always reuse `Components/States/ErrorView.swift` instead of building a feature-specific error view or another `ContentUnavailableView` with error labels and retry buttons. `ErrorView` already wraps `ContentUnavailableView` and reads `@Environment(\.refresh)` for retry; supply an awaited read-only retry with `.refreshable { await viewModel.load() }` (or the feature's equivalent async load method). A retry must not automatically replay a state-changing request. Keep ordinary empty and signed-out states distinct from errors, and preserve existing content for ordinary refresh failures when the feature supports it.
+## 写操作
 
-Attach pull-to-refresh to the actual `List` or `Form`, and await the read directly in `.refreshable { await viewModel.load() }`; do not launch an unstructured `Task` inside the refresh closure and return early. Keep short and empty content refreshable with `.scrollBounceBehavior(.always, axes: .vertical)` where needed. Calling `RefreshAction` programmatically does not guarantee the native pull-to-refresh indicator will appear; use a separate operation indicator for automatic synchronization instead of bridging UIKit solely to force that indicator.
+默认做法参考 `RelationshipStore.perform`（关注、屏蔽）：请求进行中不接受第二次提交，成功后应用结果，失败时显示错误并保留原值，取消时静默返回。失败的写请求不自动重试，重试按钮也只重放读取。
 
-## Mutation Results and Confirmation
+少数写操作不能这样处理：重复提交有代价（生成邀请码会多出一个码），或者写入结果必须如实告诉用户（隐私设置）。隐私设置、邀请码和屏蔽规则已经按下面的规则实现，修改它们时保持这些行为；新功能遇到同样的问题才采用。
 
-- Distinguish confirmed success, definite rejection, and an uncertain write result at the service boundary. A timeout, malformed response, or cancellation after a write may have reached the server is not proof that the write failed. Never automatically replay an uncertain state-changing request; ordinary read failures must not create a pending-write state.
-- Give post-write confirmation reads one owner. In the settings flows, services return the write outcome and the view model performs at most one automatic read for an unconfirmed result; do not also hide a confirmation read inside the save service. Release write-only dismissal protection before awaiting that read, while keeping a distinct confirming state for progress. Cancellation stops the automatic flow without an error alert; reconcile any remaining uncertainty on a later read.
-- When confirmation remains unresolved or its read fails, preserve existing content and use a native alert with read-only retry and cancel, rather than replacing the page with an error or inserting an extra warning section. Dismissing the alert must not clear the pending operation or its duplicate-write protection; another failed retry must be able to present the alert again.
-- Define confirmation by the feature's contract rather than treating any successful read as write success. Privacy reads restore actual server values and allow editing again, but show save success only when those values match the attempted change. Invitation creation keeps its pending safeguard until a new code appears relative to the captured baseline; an unchanged list does not prove failure. Do not copy one feature's resolution rule into another without checking its semantics.
-- Keep explicitly confirmed writes successful even if a later synchronization read fails or is temporarily stale. Where needed, retain newly confirmed content until the server's read model catches up; do not turn a failed synchronization into a failed write or lose the confirmed result.
+- **结果分三种。** 在 service 边界区分确认成功、明确被拒和结果不确定（如 `PrivacySaveResult.unconfirmed`）。超时、响应格式异常、请求可能已到达服务器之后的取消，都不能证明写入失败。
+- **确认读取只有一个归属。** service 只返回写入结果，view model 对未确认的结果自动读取至多一次。读取开始前先解除只为写入设置的离开保护，进度改用单独的「确认中」状态。任务被取消时静默停下，不确定性留给之后的读取消解。
+- **确认不了时用 alert。** 保留已有内容，用原生 alert 提供只读的「重试」和「取消」，不换成整页错误。关掉 alert 不清除待确认状态和防重复提交的保护。
+- **「确认」由各功能的契约定义**，读取成功不等于写入成功。隐私设置：读取总是恢复服务器的实际值，但只有实际值与提交的值一致才提示保存成功。邀请码：相对提交前的基线出现了新的邀请码才算确认，列表没变不能证明失败。已确认的写入不因为之后的同步读取失败或返回旧数据而变成失败。
 
-## Toolbar Actions and Feedback
+## 账号与会话
 
-For actions that require loaded account data, create the toolbar item only once the current signed-in session has a loaded value (`state.value != nil`), including a successfully loaded empty collection. Do not show an initially disabled action merely to enable it at the end of the first load. Keep the item present during subsequent refreshes using the previous loaded value, rather than toggling its visibility with `!state.isLoading`. Preserve native toolbar appearance transitions; do not broadly disable animations to work around an unverified visual cause.
+- `AuthManager` 把账号存进钥匙串（经 `CredentialStoreProtocol`），把选中的账号和游客模式存进 `UserDefaults`，并通过 `AuthSession` 发布当前会话。功能代码只经 `AppServices`、`AuthManager`、`AuthSession` 读取账号状态，不直接读这两处存储。本地偏好放在 `AppSettings` 里，用 `@AppStorage`。
+- `session.snapshot.id`（即 `session.sessionID`）只在显式的会话切换时更新：登录、注册、切换账号、进入游客模式、登出。重新登录同一个账号也会得到新的 id，刷新资料则不会。
+- 与账号绑定的请求在开始时取一份 `session.snapshot`，`await` 之后如果会话 id 变了，就丢弃结果。
+- 自己持有 `Task` 的 view model（按钮触发的写操作）在页面消失和会话切换时取消任务。同一个实例会在同一会话内离开又回来时，再给操作加标识，如 `SettingsPrivacyViewModel` 的 `Operation`，否则旧任务的收尾会改掉新操作的状态。丢弃迟到的响应不等于取消了底层请求。
 
-Treat the toolbar item's first appearance separately from transitions between its action and progress content. A symbol content transition does not animate insertion of the whole toolbar item. For settings screens, let SwiftUI insert the item directly when the loaded-data condition becomes true, consistently with invitations and privacy. Do not add mirrored presentation state, artificial delays, or whole-list animations solely to force an unverified toolbar appearance effect. Keep internal progress transitions local and respect Reduce Motion; verify native appearance on a device or presentation-only preview before claiming a visual result.
+## 设置页
 
-For top navigation-bar toolbar actions (such as add, generate invitation, and the privacy actions menu), show a spinner while writing or confirming, then restore the normal action or menu directly. Do not show a checkmark there: in the top bar a checkmark is easily mistaken for a Done/confirm button. Acknowledge confirmed success with a success haptic and a VoiceOver announcement (`AccessibilityNotification.Announcement`), and let the updated content show the result; do not also show a success toast. Keep the action's label meaningful for VoiceOver and expose progress through its accessibility value. Respect Reduce Motion and trigger success haptics and announcements only for confirmed success (or a completed local action such as copying), not for pending or cancelled requests.
+- 设置页面以 `SettingsPath` 的值入栈，目的地集中在 `SettingsView` 的 `navigationDestination` 里。新增页面时加一个 case 和一个分支，不写内联的 `NavigationLink { }` 目的地；要出现在设置搜索里的页面，还要在 `SettingsSearch.swift` 里登记。
+- 离开保护只给写操作。只有离开会打断需要保护的写入（如正在保存）时，子页面才把 `SettingsOperationInProgressPreferenceKey` 置为 true，`SettingsView` 随之禁用关闭按钮和交互式关闭。有未保存编辑的页面用 `SettingsEditingPreferenceKey`。不用包含只读加载的笼统 `busy` 标记来驱动它们或隐藏返回按钮。
+- 分组样式的设置页由根内容负责背景：撑满，并使用延伸进安全区的 `systemGroupedBackground`，列表隐藏自身的滚动背景。这样加载、错误、未登录、空和已加载状态共用同一个背景。
+- 设置项和分区的标题只描述设置本身，不加解释功能如何运作的脚注。留给维护者的说明写在代码注释里。
 
-Inline, non-toolbar controls for small local actions, such as a row's copy button, may still show a brief checkmark for about two seconds. Tie such temporary feedback to a cancellable `.task(id:)` with an identity token, so an older timeout cannot clear newer feedback. Clear transient feedback on a new operation, session change, and disappearance. Timed UI feedback may sleep; request-ordering tests must use gates instead.
+## 工具栏操作与反馈
 
-## Accounts and Sessions
+- 依赖已加载账号数据的工具栏操作，等当前会话有了已加载的值（`state.value != nil`，包括加载成功的空集合）再创建，之后刷新时一直保留。不先放一个禁用的按钮等首次加载结束，也不用 `!state.isLoading` 切换显隐。
+- 顶部导航栏的操作（添加、生成邀请码、隐私的操作菜单）在写入或确认期间显示 spinner，结束后直接恢复原来的按钮或菜单。那里不显示对勾，因为顶栏里的对勾容易被当成「完成」按钮。
+- 成功的反馈是成功触感加 VoiceOver 播报（`AccessibilityNotification.Announcement`），结果由更新后的内容体现，不再弹成功 toast。只在确认成功或本地操作完成（如复制）时触发。进度状态要能被 VoiceOver 读到，过渡动画遵守「减弱动态效果」。
+- 行内的小操作（如某一行的复制按钮）可以显示约两秒的对勾。计时放在 `.task(id:)` 里，id 用每次操作新生成的标识，旧的计时就不会清掉新的反馈。
 
-`AuthManager` stores accounts in the Keychain via `CredentialStoreProtocol` and the selected account and guest mode in `UserDefaults`, publishing updates through `AuthSession` (`session.snapshot.id` / `SessionSnapshot`). `AuthSession.activate` assigns a fresh `snapshot.id` only on explicit session transitions (`switchAccount(to:)`, `continueAsGuest()`, login, logout), not on profile refreshes. Account-scoped work, such as loading or saving per-user settings, should capture `session.snapshot.id` and `credentials` when it starts and discard its result if the session changed. Features must read account state through `AppServices`/`AuthManager`/`AuthSession` rather than the Keychain or the account `UserDefaults` keys. Local app preferences belong in `AppSettings` via `@AppStorage`.
+## 本地化
 
-For task-owning screens, invalidate operation identities as well as cancelling owned tasks on disappearance or a session transition. Check cancellation and operation/session identity before sending a queued mutation, and recheck identity after every suspension before changing data, progress flags, task handles, or feedback. A session revision alone does not protect against leaving and re-entering the same screen in the same session. Keep `.task` and `.refreshable` reads structured; explicitly owned button tasks need matching cancellation and cleanup. Discarding a late response prevents stale UI updates but is not the same as cancelling its underlying request.
+- `Localizable.xcstrings` 的源语言是 `zh-Hans`，`zh-Hans` 和 `en` 都必须完整。新增 key 时，在同一次改动里补齐两种翻译。
+- key 用 `SCREAMING_SNAKE_CASE`，如 `PRIVACY_FOLLOWERS_ONLY`。工程开启了 `STRING_CATALOG_GENERATE_SYMBOLS`，在 SwiftUI 里优先写 `Text(.settingsPrivacy)`，只有需要 `String` 的地方才用 `String(localized:)`。
+- 含义相同时复用通用的 key，如 `.errorTryAgain`、`.actionCancel`，不为每个功能再造一份「重试」「取消」。
+- 删除废弃的 key 之前，同时搜索符号形式和原始 key 字符串的引用。
 
-## Settings Navigation
+## 测试
 
-Settings screens are pushed through `SettingsPath` values handled by `SettingsView`'s `navigationDestination`. Add a case to `SettingsPath` and a branch there instead of using inline `NavigationLink { }` destinations. Only when leaving would interrupt a state-changing operation that needs protection (such as a save in flight) should a child screen publish `SettingsOperationInProgressPreferenceKey` as true; `SettingsView` then disables the close button and interactive dismissal. Do not drive this preference or back-button hiding from a general `busy` flag that also includes read-only loading.
+- 值得测的是逻辑：模型的解码与校验、service 对结果的判定、view model 的状态转换、播放器和弹幕的计算。View 的布局、动画和文案不写单元测试。
+- 被要求时，或者改动的逻辑出错后不容易被发现（竞态、重复写入、复杂的状态转换）时，才新增测试。不加试探性的 smoke 测试，不为覆盖率补测试。
+- 改了已有测试覆盖的行为，就在同一次改动里更新测试，不靠删除测试或放宽断言来通过。
+- 一个测试说明一条行为，断言外部可见的结果：状态和发出的请求。请求次数只在「不重复提交」本身就是要求时才断言。设置页确认流程的测试很密，那是那几个流程的需要，不是新功能的模板。
+- 使用 Swift Testing（`@Test`、`#expect`、`#require`），测试文件与源码目录对应。测试在 scheme 里并行执行，不要依赖共享的全局状态。
+- 在协议边界做 mock：`APIServiceProtocol`、`CredentialStoreProtocol`，以及各功能的 service、transport 和 session 协议。测试不访问网络、真实钥匙串或 `UserDefaults.standard`；`UserDefaults` 用以 `UUID().uuidString` 命名的独立 suite。fixture 里的凭据要一眼能看出是假的，如 `example.invalid` 邮箱。
+- 测试顺序和取消时用 gate 控制时机（如 `Support/AsyncGate.swift`），不用 `Task.sleep`。
+- 应用在测试宿主中启动时（环境变量 `XCTestConfigurationFilePath` 存在），`KIRAKIRAApp` 渲染 `Color.clear` 而不是 `SceneRootView`，测试因此不会恢复真实账号，也不会向生产环境发请求。保留这个判断。
+- Preview 只做展示，或者用 `.commonPreviewTrait` 注入假依赖，不走真实的账号和网络流程。
 
-For grouped settings screens, give the root content a full-size frame and a semantic `systemGroupedBackground` extending through the safe areas, so loading, error, signed-out, empty, and loaded states share the same background. Use an inset-grouped `List`/`Form` and hide its scroll-content background when the root owns that background; do not rely on a loaded list's default background to style the other states.
+## 提交与 Pull Request
 
-## Localization
-
-`Localizable.xcstrings` uses `zh-Hans` as the source language and must stay complete for both `zh-Hans` and `en`. Keys are `SCREAMING_SNAKE_CASE`, such as `PRIVACY_FOLLOWERS_ONLY`. `STRING_CATALOG_GENERATE_SYMBOLS` exposes keys as symbols, so prefer `Text(.settingsPrivacy)` and `Label(.settingsPrivacy, systemImage:)` in SwiftUI, and use `String(localized: "KEY")` only where a `String` is required. Add both translations in the same change as the code that introduces a key, and call out localization changes in pull requests.
-
-Reuse shared action keys such as `.errorTryAgain` and `.actionCancel` when the meaning matches, rather than adding feature-specific copies of “Retry” or “Cancel”. Remove obsolete keys only after checking both symbol and raw-key references across the repository; keep genuinely different actions such as synchronization distinct when their meaning requires it.
-
-## Testing Guidelines
-
-Use Swift Testing for the `KIRAKIRATests` target (parallelizable in the shared scheme). When the app launches under XCTest/unit tests (`XCTestConfigurationFilePath` is set), `KIRAKIRAApp` renders `Color.clear` instead of `SceneRootView`, so hosted tests never restore real accounts or send production requests. Preserve this guard.
-
-- Organize test files to mirror source folders (`PrivacySettingsServiceTests.swift`), and mark test functions with `@Test` and assertions with `#expect` or `#require`.
-- Mock at protocol boundaries (`PrivacySettingsServiceProtocol`, `PrivacySettingsTransport`, `PrivacySessionProviding`, `APIServiceProtocol`, `CredentialStoreProtocol`). Never hit the network, the real Keychain, or `UserDefaults.standard`. Use isolated `UserDefaults` suites (`UUID().uuidString`) and clean them up with `defer`.
-- Use fixtures from `Support/` with obviously fake credentials (`example.invalid` emails, non-token strings).
-- For ordering or cancellation tests, control timing with gates like `Support/PrivacyAsyncGate.swift` instead of `Task.sleep`.
-- Favor deterministic unit tests, and add UI tests only for critical flows. No coverage threshold is enforced, but changed state transitions, cancellation, and error paths should be covered.
-- For write/confirmation flows, test confirmed success, definite failure, unresolved results, cancellation (including before a queued write starts), dismissal of the retry alert, repeated read-only retries, session changes, and leaving/re-entering the same session. Assert read/write counts as well as state, and verify that old completions cannot clear a newer operation's progress or show feedback.
-- Include view-model tests using the real feature service with a mock transport, not just a mock service, when confirmation crosses those layers. Cover matching and differing server values and read/authentication failures; this catches hidden duplicate reads and lost actual server state that isolated tests can miss.
-- Keep previews presentation-only or inject fake dependencies; do not instantiate production account/network flows to display sample UI. A successful build or unit-test run does not establish native animation, alert, VoiceOver, or pull-gesture behavior. Report those checks separately and leave unobserved visual results explicitly unverified.
-
-Run tests with Command-U in Xcode or with the `xcodebuild test` command above.
-
-## Commit & Pull Request Guidelines
-
-Recent commits use short, imperative summaries such as `Refine loading state handling`, `Fix refresh`, and `Use dark navigation bar in video player`. Keep each commit focused: commit unrelated UI tweaks separately from feature work, and avoid unrelated formatting churn. Pull requests should explain the user-visible effect, list verification performed, link relevant issues, and include screenshots or recordings for UI changes. Call out dependency, localization, entitlement, or deployment-target changes explicitly.
+- 提交标题用简短的英文祈使句，如 `Refine loading state handling`、`Fix refresh`。
+- 每个提交只做一件事。无关的 UI 微调和功能分开提交，不夹带无关的格式化改动。
+- PR 说明用户可见的效果和做过的验证，关联相关 issue，UI 改动附截图或录屏。依赖、本地化、entitlement 和部署目标的变化要单独指出。
