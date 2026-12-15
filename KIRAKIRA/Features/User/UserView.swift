@@ -4,6 +4,7 @@ struct UserView: View {
     let uid: Int?
     let animationNamespace: Namespace.ID
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.presentLogin) private var presentLogin
     @Environment(AppServices.self) private var services
     @State private var viewModel = UserProfileViewModel()
@@ -13,8 +14,8 @@ struct UserView: View {
     @State private var isShowingEditProfile = false
     @State private var isShowingBlockConfirmation = false
     @State private var isShowingHideConfirmation = false
-    @State private var isBannerVisible = true
-    @State private var isUsernameVisible = true
+    @State private var showsNavigationTitle = false
+    @State private var followListDestination: FollowListKind?
 
     init(uid: Int? = nil, animationNamespace: Namespace.ID) {
         self.uid = uid
@@ -54,6 +55,15 @@ struct UserView: View {
             isPresented: $isShowingEditProfile, services: services, initialDestination: .profile,
             onDismiss: { reloadID = UUID() }
         )
+        .navigationDestination(item: $followListDestination) { kind in
+            if let resolvedUID {
+                UserFollowListView(
+                    uid: resolvedUID,
+                    kind: kind,
+                    animationNamespace: animationNamespace
+                )
+            }
+        }
         .confirmationDialog(
             String(localized: .userBlockConfirmTitle),
             isPresented: $isShowingBlockConfirmation,
@@ -106,15 +116,31 @@ struct UserView: View {
                 LoadingView()
                     .refreshable { await load(uid: uid) }
             case .success(let profile), .loading(previous: .some(let profile)):
-                UserProfilePages(viewModel: viewModel, animationNamespace: animationNamespace) {
-                    profileHeader(profile: profile, uid: uid)
+                UserProfilePages(
+                    viewModel: viewModel,
+                    animationNamespace: animationNamespace,
+                    onShowsNavigationTitleChange: { showsNavigationTitle = $0 }
+                ) { metrics, onNameBottomChange in
+                    UserProfileHeader(
+                        profile: profile,
+                        viewModel: viewModel,
+                        avatarTransitionSource: avatarTransitionSource,
+                        metrics: metrics,
+                        onNameBottomChange: onNameBottomChange,
+                        onOpenFollowList: { followListDestination = $0 },
+                        onEditProfile: { isShowingEditProfile = true },
+                        onToggleFollow: {
+                            requireAuthentication {
+                                Task { await toggleFollow() }
+                            }
+                        }
+                    )
                 } refresh: {
                     await load(uid: uid)
                 }
                 .id(uid)
                 .id(services.auth.session.snapshot.id)
                 .toolbar { toolbarContent(profile: profile, uid: uid) }
-                .scrollEdgeEffectHidden(isBannerVisible, for: .top)
             case .empty:
                 blockedContent(uid: uid)
             case .error(let message):
@@ -125,141 +151,24 @@ struct UserView: View {
 
     }
 
-    private func profileHeader(profile: PublicUserProfile, uid: Int) -> some View {
-        VStack(spacing: 0) {
-            BannerView(imageId: profile.userBannerImage)
-                .padding(.bottom, -74)
-                .onScrollVisibilityChange { isBannerVisible = $0 }
-
-            VStack(spacing: 16) {
-                VStack(spacing: 6) {
-                    ZoomTransitionSourceImageView(
-                        imageURL: CFImageURLBuilder.url(for: profile.avatar, pixelWidth: 240),
-                        source: avatarTransitionSource
-                    ) {
-                        guard let imageURL = CFImageURLBuilder.url(for: profile.avatar) else { return }
-                        LargeImageViewerPresenter.present(
-                            imageURL: imageURL,
-                            title: profile.displayName,
-                            source: avatarTransitionSource
-                        )
-                    }
-                    .frame(width: 100, height: 100)
-                    .allowsHitTesting(profile.avatar?.isEmpty == false)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(.userAvatarPreviewAccessibility))
-                    .accessibilityAddTraits(.isButton)
-
-                    Text(verbatim: profile.displayName)
-                        .font(.title)
-                        .bold()
-
-                    if let username = profile.username, !username.isEmpty {
-                        Text(verbatim: "@\(username)")
-                            .foregroundStyle(.secondary)
-                            .fontDesign(.monospaced)
-                    }
-                }
-                .onScrollVisibilityChange { visible in
-                    withAnimation { isUsernameVisible = visible }
-                }
-
-                if let signature = profile.signature, !signature.isEmpty {
-                    Text(verbatim: signature)
-                        .fontWeight(.medium)
-                        .textSelection(.enabled)
-                }
-
-                if viewModel.isBlockedByOther {
-                    Label(.userBlockedByTarget, systemImage: "nosign")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                } else if viewModel.isHidden {
-                    Label(.userHiddenStatus, systemImage: "eye.slash")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-
-                HStack(spacing: 16) {
-                    NavigationLink {
-                        UserFollowListView(
-                            uid: uid,
-                            kind: .following,
-                            animationNamespace: animationNamespace
-                        )
-                    } label: {
-                        Text(.userFollowingCount(count: viewModel.followingCount ?? 0))
-                    }
-
-                    NavigationLink {
-                        UserFollowListView(
-                            uid: uid,
-                            kind: .followers,
-                            animationNamespace: animationNamespace
-                        )
-                    } label: {
-                        Text(.userFollowersCount(count: viewModel.followerCount ?? 0))
-                    }
-                }
-
-                mainActions(profile: profile)
-            }
-            .padding()
-            .textSelection(.enabled)
-            .multilineTextAlignment(.center)
-        }
-    }
-
-    @ViewBuilder
-    private func mainActions(profile: PublicUserProfile) -> some View {
-        HStack {
-            if viewModel.isSelf {
-                Button(.userEditProfile) {
-                    isShowingEditProfile = true
-                }
-            } else {
-                // Button(.message, systemImage: "message") {}
-                //     .labelStyle(.iconOnly)
-                //     .buttonBorderShape(.circle)
-
-                Button {
-                    requireAuthentication {
-                        Task { await toggleFollow() }
-                    }
-                } label: {
-                    if viewModel.isRelationshipLoading {
-                        ProgressView()
-                            .controlSize(.regular)
-                    } else {
-                        Label(
-                            viewModel.isFollowing ? .userFollowing : .userFollow,
-                            systemImage: viewModel.isFollowing ? "checkmark" : "plus"
-                        )
-                    }
-                }
-                .disabled(viewModel.isRelationshipLoading || viewModel.isBlocked || viewModel.isBlockedByOther)
-            }
-        }
-        .buttonStyle(.bordered)
-        .tint(.accent)
-        .fontWeight(.medium)
-        .controlSize(.large)
-    }
-
     @ToolbarContentBuilder
     private func toolbarContent(profile: PublicUserProfile, uid: Int) -> some ToolbarContent {
-        if !isUsernameVisible {
-            ToolbarItem(placement: .principal) {
-                VStack(spacing: 0) {
-                    Text(verbatim: profile.displayName)
-                    if let username = profile.username, !username.isEmpty {
-                        Text(verbatim: "@\(username)")
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
-                            .fontDesign(.monospaced)
-                    }
+        ToolbarItem(placement: .principal) {
+            VStack(spacing: 0) {
+                Text(verbatim: profile.displayName)
+                    .lineLimit(1)
+                if let username = profile.username, !username.isEmpty {
+                    Text(verbatim: "@\(username)")
+                        .foregroundStyle(.secondary)
+                        .font(.caption)
+                        .fontDesign(.monospaced)
+                        .lineLimit(1)
                 }
             }
+            .opacity(showsNavigationTitle ? 1 : 0)
+            .offset(y: showsNavigationTitle || reduceMotion ? 0 : 6)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: showsNavigationTitle)
+            .accessibilityHidden(!showsNavigationTitle)
         }
 
         ToolbarItem {
@@ -377,6 +286,146 @@ struct UserView: View {
         } else {
             presentLogin()
         }
+    }
+}
+
+private struct UserProfileHeader: View {
+    let profile: PublicUserProfile
+    let viewModel: UserProfileViewModel
+    let avatarTransitionSource: ZoomTransitionSource
+    let metrics: UserProfileScrollMetrics
+    let onNameBottomChange: (CGFloat) -> Void
+    let onOpenFollowList: (FollowListKind) -> Void
+    let onEditProfile: () -> Void
+    let onToggleFollow: () -> Void
+
+    @Namespace private var headerSpace
+
+    var body: some View {
+        VStack(spacing: 0) {
+            UserProfileBanner(imageId: profile.userBannerImage, metrics: metrics)
+                .padding(.bottom, -74)
+
+            VStack(spacing: 16) {
+                VStack(spacing: 6) {
+                    ZoomTransitionSourceImageView(
+                        imageURL: CFImageURLBuilder.url(for: profile.avatar, pixelWidth: 240),
+                        source: avatarTransitionSource
+                    ) {
+                        guard let imageURL = CFImageURLBuilder.url(for: profile.avatar) else { return }
+                        LargeImageViewerPresenter.present(
+                            imageURL: imageURL,
+                            title: profile.displayName,
+                            source: avatarTransitionSource
+                        )
+                    }
+                    .frame(width: 100, height: 100)
+                    .allowsHitTesting(profile.avatar?.isEmpty == false)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(.userAvatarPreviewAccessibility))
+                    .accessibilityAddTraits(.isButton)
+
+                    VStack(spacing: 4) {
+                        Text(verbatim: profile.displayName)
+                            .font(.title)
+                            .bold()
+
+                        if let username = profile.username, !username.isEmpty {
+                            Text(verbatim: "@\(username)")
+                                .foregroundStyle(.secondary)
+                                .fontDesign(.monospaced)
+                        }
+                    }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .named(headerSpace)).maxY
+                    } action: { maxY in
+                        onNameBottomChange(maxY)
+                    }
+                }
+
+                if let signature = profile.signature, !signature.isEmpty {
+                    Text(verbatim: signature)
+                        .fontWeight(.medium)
+                        .textSelection(.enabled)
+                }
+
+                if viewModel.isBlockedByOther {
+                    Label(.userBlockedByTarget, systemImage: "nosign")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else if viewModel.isHidden {
+                    Label(.userHiddenStatus, systemImage: "eye.slash")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack(spacing: 16) {
+                    Button {
+                        onOpenFollowList(.following)
+                    } label: {
+                        Text(.userFollowingCount(count: viewModel.followingCount ?? 0))
+                    }
+
+                    Button {
+                        onOpenFollowList(.followers)
+                    } label: {
+                        Text(.userFollowersCount(count: viewModel.followerCount ?? 0))
+                    }
+                }
+
+                mainActions
+            }
+            .padding()
+            .textSelection(.enabled)
+            .multilineTextAlignment(.center)
+        }
+        .coordinateSpace(name: headerSpace)
+    }
+
+    private var mainActions: some View {
+        HStack {
+            if viewModel.isSelf {
+                Button(.userEditProfile) {
+                    onEditProfile()
+                }
+            } else {
+                // Button(.message, systemImage: "message") {}
+                //     .labelStyle(.iconOnly)
+                //     .buttonBorderShape(.circle)
+
+                Button {
+                    onToggleFollow()
+                } label: {
+                    if viewModel.isRelationshipLoading {
+                        ProgressView()
+                            .controlSize(.regular)
+                    } else {
+                        Label(
+                            viewModel.isFollowing ? .userFollowing : .userFollow,
+                            systemImage: viewModel.isFollowing ? "checkmark" : "plus"
+                        )
+                    }
+                }
+                .disabled(viewModel.isRelationshipLoading || viewModel.isBlocked || viewModel.isBlockedByOther)
+            }
+        }
+        .buttonStyle(.bordered)
+        .tint(.accent)
+        .fontWeight(.medium)
+        .controlSize(.large)
+    }
+}
+
+private struct UserProfileBanner: View {
+    let imageId: String?
+    let metrics: UserProfileScrollMetrics
+
+    var body: some View {
+        BannerView(
+            imageId: imageId,
+            height: metrics.bannerHeight,
+            stretch: metrics.bannerStretch
+        )
     }
 }
 

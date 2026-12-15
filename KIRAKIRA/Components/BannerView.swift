@@ -3,46 +3,48 @@ import VariableBlur
 
 struct BannerView: View {
     let imageId: String?
+    let height: CGFloat
+    let stretch: CGFloat
 
-    init(imageId: String? = nil) {
+    init(imageId: String? = nil, height: CGFloat = 200, stretch: CGFloat = 0) {
         self.imageId = imageId
+        self.height = height
+        self.stretch = stretch
     }
 
     var body: some View {
-        VStack {
-            Group {
-                if let imageId, !imageId.isEmpty {
-                    CFImageView(imageId: imageId)
-                } else {
-                    Image("DefaultBanner")
-                        .resizable()
-                }
+        let totalHeight = height + max(0, stretch)
+        Color.clear
+            .frame(height: totalHeight)
+            .overlay {
+                bannerImage
             }
-                .aspectRatio(contentMode: .fill)
-                .frame(
-                    minWidth: 0,
-                    minHeight: 200,
-                    maxHeight: 200
+            .clipped()
+            .overlay(alignment: .bottom) {
+                VariableBlurView(
+                    maxBlurRadius: 10,
+                    direction: .blurredBottomClearTop
                 )
-                .aspectRatio(contentMode: .fit)
-                .clipped()
-                .overlay(alignment: .bottom) {
-                    VariableBlurView(
-                        maxBlurRadius: 10,
-                        direction: .blurredBottomClearTop
-                    ).frame(height: 50)
-                }
-                .mask(
-                    LinearGradient(
-                        gradient: Gradient(colors: [
-                            Color.black,
-                            Color.black.opacity(0),
-                        ]),
-                        startPoint: .center,
-                        endPoint: .bottom
-                    )
+                .frame(height: 50)
+            }
+            .mask(
+                LinearGradient(
+                    colors: [.black, .black.opacity(0)],
+                    startPoint: .center,
+                    endPoint: .bottom
                 )
-                .backgroundExtensionEffect()
+            )
+            .backgroundExtensionEffect()
+    }
+
+    @ViewBuilder
+    private var bannerImage: some View {
+        if let imageId, !imageId.isEmpty {
+            CFImageView(imageId: imageId, contentMode: .fill)
+        } else {
+            Image("DefaultBanner")
+                .resizable()
+                .scaledToFill()
         }
     }
 }

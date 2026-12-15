@@ -20,7 +20,13 @@ enum CFImageURLBuilder {
 
 struct CFImageView: View {
     let imageId: String?
+    let contentMode: SwiftUI.ContentMode?
     private static let widths = [240, 480, 720, 1080, 2160]
+
+    init(imageId: String?, contentMode: SwiftUI.ContentMode? = nil) {
+        self.imageId = imageId
+        self.contentMode = contentMode
+    }
 
     /// Reuse a decoded thumbnail without starting a disk read or another download during a zoom.
     static func cachedImage(for imageId: String?, cache: ImageCache = .default) -> UIImage? {
@@ -40,14 +46,23 @@ struct CFImageView: View {
         GeometryReader { geometry in
             let pixels = ceil(geometry.size.width * displayScale)
             let width = Self.widths.first { pixels < CGFloat($0) }
-            KFImage(CFImageURLBuilder.url(for: imageId, pixelWidth: width))
+            let image = KFImage(CFImageURLBuilder.url(for: imageId, pixelWidth: width))
                 .placeholder {
                     Rectangle()
                         .fill(Color.gray.opacity(0.3))
                 }
                 .cancelOnDisappear(true)
                 .fade(duration: 0.25)
-                .resizable(resizingMode: .stretch)
+
+            if let contentMode {
+                image
+                    .resizable()
+                    .aspectRatio(contentMode: contentMode)
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+            } else {
+                image
+                    .resizable(resizingMode: .stretch)
+            }
         }
     }
 }
