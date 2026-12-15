@@ -5,18 +5,11 @@ struct VideoListItemView: View {
     let video: ThumbVideoItem
     let style: ViewStyle
     let uploaderNameOverride: String?
-    let showsUploadDate: Bool
 
-    init(
-        video: ThumbVideoItem,
-        style: ViewStyle,
-        uploaderNameOverride: String? = nil,
-        showsUploadDate: Bool = true
-    ) {
+    init(video: ThumbVideoItem, style: ViewStyle, uploaderNameOverride: String? = nil) {
         self.video = video
         self.style = style
         self.uploaderNameOverride = uploaderNameOverride
-        self.showsUploadDate = showsUploadDate
     }
 
     var body: some View {
@@ -90,7 +83,7 @@ struct VideoListItemView: View {
                 .lineLimit(1)
             }
 
-            if showsUploadDate, let uploadDate = video.uploadDate {
+            if let uploadDate = video.uploadDate {
                 Label {
                     Text(uploadDate, format: .smart)
                 } icon: {

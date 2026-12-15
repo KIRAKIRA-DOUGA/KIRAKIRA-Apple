@@ -11,20 +11,17 @@ struct VideoListView: View {
     let animationNamespace: Namespace.ID
     let uploaderNameOverride: String?
     let isEmbedded: Bool
-    let showsUploadDate: Bool
 
     init(
         videos: [ThumbVideoItem],
         animationNamespace: Namespace.ID,
         uploaderNameOverride: String? = nil,
-        isEmbedded: Bool = false,
-        showsUploadDate: Bool = true
+        isEmbedded: Bool = false
     ) {
         self.videos = videos
         self.animationNamespace = animationNamespace
         self.uploaderNameOverride = uploaderNameOverride
         self.isEmbedded = isEmbedded
-        self.showsUploadDate = showsUploadDate
     }
 
     @ViewBuilder
@@ -131,8 +128,7 @@ struct VideoListView: View {
         VideoListItemView(
             video: video,
             style: style,
-            uploaderNameOverride: uploaderNameOverride,
-            showsUploadDate: showsUploadDate
+            uploaderNameOverride: uploaderNameOverride
         )
     }
 }

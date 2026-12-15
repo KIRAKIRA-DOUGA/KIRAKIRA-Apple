@@ -12,9 +12,8 @@ struct HomeView: View {
             // The request starts at launch, but the grid is built only after the launch reveal: its
             // first layout takes tens of milliseconds on the main thread, enough to drop a reveal frame.
             VideoListView(
-                videos: isSplashFinished ? homeVideoViewModel.state.value ?? [] : [],
-                animationNamespace: animationNamespace,
-                showsUploadDate: false
+                videos: displayedVideos,
+                animationNamespace: animationNamespace
             )
             .opacity(homeVideoViewModel.state.value != nil && isSplashFinished ? 1 : 0)
             .overlay {
@@ -66,6 +65,28 @@ struct HomeView: View {
                 }
             }
         }
+    }
+
+    private var displayedVideos: [ThumbVideoItem] {
+        guard isSplashFinished, let videos = homeVideoViewModel.state.value else { return [] }
+        return videos.map(\.withoutUploadDate)
+    }
+}
+
+private extension ThumbVideoItem {
+    var withoutUploadDate: ThumbVideoItem {
+        ThumbVideoItem(
+            videoId: videoId,
+            title: title,
+            image: image,
+            uploadDate: nil,
+            watchedCount: watchedCount,
+            uploader: uploader,
+            uploaderNickname: uploaderNickname,
+            uploaderId: uploaderId,
+            duration: duration,
+            description: description
+        )
     }
 }
 
