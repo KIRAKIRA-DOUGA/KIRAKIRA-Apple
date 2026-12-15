@@ -14,6 +14,7 @@ struct HomeView: View {
             VideoListView(
                 videos: isSplashFinished ? homeVideoViewModel.state.value ?? [] : [],
                 animationNamespace: animationNamespace,
+                showsUploadDate: false
             )
             .opacity(homeVideoViewModel.state.value != nil && isSplashFinished ? 1 : 0)
             .overlay {
