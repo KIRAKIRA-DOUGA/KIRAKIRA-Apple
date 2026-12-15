@@ -4,7 +4,8 @@ import Foundation
 
 /// Requests remain suspended until the test explicitly supplies a response.
 actor AuthTestAPIService: APIServiceProtocol {
-    private var requestCount = 0
+    private(set) var paths: [String] = []
+    private(set) var requestCount = 0
     private var requests: [Int: CheckedContinuation<Data, Error>] = [:]
     private var waiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
@@ -13,6 +14,7 @@ actor AuthTestAPIService: APIServiceProtocol {
         credentials: Credentials?,
         bootstrapHint: String?
     ) async throws -> Response {
+        paths.append(endpoint.path)
         let data = try await nextResponse()
         return try JSONDecoder().decode(Response.self, from: data)
     }
@@ -26,6 +28,10 @@ actor AuthTestAPIService: APIServiceProtocol {
 
     func respond(to index: Int, json: String) {
         requests.removeValue(forKey: index)?.resume(returning: Data(json.utf8))
+    }
+
+    func fail(at index: Int, with error: URLError) {
+        requests.removeValue(forKey: index)?.resume(throwing: error)
     }
 
     private func nextResponse() async throws -> Data {

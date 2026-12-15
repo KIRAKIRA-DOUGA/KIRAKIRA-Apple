@@ -2,7 +2,15 @@ import Foundation
 @testable import KIRAKIRA
 
 @MainActor
-final class MockVideoSearchService: VideoSearchServiceProtocol {
+final class MockVideoSearchService: VideoSearchServiceProtocol, TagDetailServiceProtocol {
+    var lookupHandler: ((Int) async throws -> VideoTag?)?
+    private(set) var lookupIDs: [Int] = []
+
+    func tag(id: Int) async throws -> VideoTag? {
+        lookupIDs.append(id)
+        return try await lookupHandler?(id)
+    }
+
     var keywordHandler: ((String) async throws -> [ThumbVideoItem])?
     var tagHandler: (([Int]) async throws -> [ThumbVideoItem])?
     var suggestionHandler: ((String) async throws -> [VideoTag])?

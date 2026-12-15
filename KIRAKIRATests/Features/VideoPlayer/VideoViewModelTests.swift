@@ -41,4 +41,20 @@ struct VideoViewModelTests {
             """)
         #expect(state.value?.videoId == 7)
     }
+
+    @Test func closingDuringLoadingDiscardsLateVideoMetadata() async {
+        let api = AuthTestAPIService()
+        let session = AuthSession(credentials: BlockingTestSupport.credentials)
+        let model = VideoViewModel()
+        let request = Task { await model.fetchVideo(of: 7, apiService: api, session: session) }
+        await api.waitForRequests(1)
+        request.cancel()
+        await api.respond(to: 0, json: """
+            {"success":true,"isBlocked":false,"isBlockedByOther":false,"isHidden":false,
+             "video":{"videoId":7,"videoPart":[],"title":"Late","description":"Example",
+                      "videoCategory":"other","copyright":"original"}}
+            """)
+        await request.value
+        #expect(model.state == .idle)
+    }
 }

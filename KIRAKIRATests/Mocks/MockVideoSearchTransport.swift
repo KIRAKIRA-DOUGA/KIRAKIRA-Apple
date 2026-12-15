@@ -3,6 +3,14 @@ import Foundation
 
 @MainActor
 final class MockVideoSearchTransport: VideoSearchTransport {
+    var lookupResponse: VideoTagSearchResponseDTO?
+
+    func tag(id: Int) async throws -> VideoTagSearchResponseDTO {
+        if let error { throw error }
+        guard let lookupResponse else { throw VideoSearchError.rejected }
+        return lookupResponse
+    }
+
     var keywordResponse: KeywordVideoSearchResponseDTO?
     var tagResponse: TagVideoSearchResponseDTO?
     var suggestionResponse: VideoTagSearchResponseDTO?

@@ -102,7 +102,7 @@ struct SettingsPrivacyViewModelTests {
     @Test
 
     func saveExcludesOtherSavesRefreshAndSuccessUntilConfirmed() async {
-        let gate = PrivacyAsyncGate<PrivacySaveResult>()
+        let gate = AsyncGate<PrivacySaveResult>()
         let service = MockPrivacyService()
         service.saveHandler = { _, _, _ in try await gate.value() }
         let model = SettingsPrivacyViewModel(service: service, session: MockPrivacySession())
@@ -253,7 +253,7 @@ struct SettingsPrivacyViewModelTests {
     @Test
 
     func readAtoBtoAIgnoresLateResponse() async {
-        let gate = PrivacyAsyncGate<PrivacySettings>()
+        let gate = AsyncGate<PrivacySettings>()
         let service = MockPrivacyService()
         let session = MockPrivacySession()
         let model = SettingsPrivacyViewModel(service: service, session: session)
@@ -275,8 +275,8 @@ struct SettingsPrivacyViewModelTests {
     @Test
 
     func oldSaveCannotClearNewSessionsBusyOrShowSuccess() async {
-        let oldGate = PrivacyAsyncGate<PrivacySaveResult>()
-        let newGate = PrivacyAsyncGate<PrivacySaveResult>()
+        let oldGate = AsyncGate<PrivacySaveResult>()
+        let newGate = AsyncGate<PrivacySaveResult>()
         let service = MockPrivacyService()
         let session = MockPrivacySession()
         let model = SettingsPrivacyViewModel(service: service, session: session)
@@ -304,7 +304,7 @@ struct SettingsPrivacyViewModelTests {
     @Test
 
     func disappearCancelsWriteAndSuppressesLateFeedback() async {
-        let gate = PrivacyAsyncGate<PrivacySaveResult>()
+        let gate = AsyncGate<PrivacySaveResult>()
         let service = MockPrivacyService()
         let model = SettingsPrivacyViewModel(service: service, session: MockPrivacySession())
         await model.load()
@@ -327,7 +327,7 @@ struct SettingsPrivacyViewModelTests {
 
     func cancelledRefreshDoesNotSurfaceRacingNetworkFailure() async {
         let service = MockPrivacyService()
-        let gate = PrivacyAsyncGate<PrivacySettings>()
+        let gate = AsyncGate<PrivacySettings>()
         let model = SettingsPrivacyViewModel(service: service, session: MockPrivacySession())
         await model.load()
         service.loadHandler = { _ in try await gate.value() }
@@ -344,7 +344,7 @@ struct SettingsPrivacyViewModelTests {
 
     func disappearReappearInSameSessionIgnoresOldRead() async {
         let service = MockPrivacyService()
-        let gate = PrivacyAsyncGate<PrivacySettings>()
+        let gate = AsyncGate<PrivacySettings>()
         let model = SettingsPrivacyViewModel(service: service, session: MockPrivacySession())
         service.loadHandler = { _ in try await gate.value() }
         let oldRead = Task { await model.load() }
@@ -362,7 +362,7 @@ struct SettingsPrivacyViewModelTests {
 
     func cancelledWriteWithRacingFailureStaysPendingWithoutMessage() async {
         let service = MockPrivacyService()
-        let gate = PrivacyAsyncGate<PrivacySaveResult>()
+        let gate = AsyncGate<PrivacySaveResult>()
         let model = SettingsPrivacyViewModel(service: service, session: MockPrivacySession())
         await model.load()
         service.saveHandler = { _, _, _ in try await gate.value() }
@@ -380,7 +380,7 @@ struct SettingsPrivacyViewModelTests {
 
     func unconfirmedSaveAutomaticallyReadsOnceAndConfirmsMatchingValues() async {
         let service = MockPrivacyService()
-        let gate = PrivacyAsyncGate<PrivacySettings>()
+        let gate = AsyncGate<PrivacySettings>()
         let model = SettingsPrivacyViewModel(service: service, session: MockPrivacySession())
         await model.load()
         service.saveHandler = { _, _, _ in .unconfirmed }
@@ -479,7 +479,7 @@ struct SettingsPrivacyViewModelTests {
         #expect(service.loadCount == 2)
         #expect(model.confirmationPending)
 
-        let oldGate = PrivacyAsyncGate<PrivacySettings>()
+        let oldGate = AsyncGate<PrivacySettings>()
         service.loadHandler = { _ in try await oldGate.value() }
         model.retryConfirmation()
         let old = try #require(model.saveTask)
@@ -487,7 +487,7 @@ struct SettingsPrivacyViewModelTests {
         model.disappear()
         #expect(old.isCancelled)
         #expect(!model.isConfirmingSave)
-        let newGate = PrivacyAsyncGate<PrivacySettings>()
+        let newGate = AsyncGate<PrivacySettings>()
         service.loadHandler = { _ in try await newGate.value() }
         model.retryConfirmation()
         await newGate.waitUntilStarted()
@@ -514,7 +514,7 @@ struct SettingsPrivacyViewModelTests {
         service.loadHandler = { _ in throw URLError(.timedOut) }
         model.selectAll(.private)
         await model.waitForSave()
-        let gate = PrivacyAsyncGate<PrivacySettings>()
+        let gate = AsyncGate<PrivacySettings>()
         service.loadHandler = { _ in try await gate.value() }
         model.retryConfirmation()
         let retry = try #require(model.saveTask)
@@ -537,7 +537,7 @@ struct SettingsPrivacyViewModelTests {
 
     func cancelledConfirmationPreservesPendingAndSuppressesAlert() async {
         let service = MockPrivacyService()
-        let gate = PrivacyAsyncGate<PrivacySettings>()
+        let gate = AsyncGate<PrivacySettings>()
         let model = SettingsPrivacyViewModel(service: service, session: MockPrivacySession())
         await model.load()
         service.saveHandler = { _, _, _ in .unconfirmed }
@@ -559,7 +559,7 @@ struct SettingsPrivacyViewModelTests {
 
     func leavingDuringConfirmationIgnoresLateResponseAndCanReadOnReturn() async {
         let service = MockPrivacyService()
-        let gate = PrivacyAsyncGate<PrivacySettings>()
+        let gate = AsyncGate<PrivacySettings>()
         let model = SettingsPrivacyViewModel(service: service, session: MockPrivacySession())
         await model.load()
         service.saveHandler = { _, _, _ in .unconfirmed }
@@ -586,7 +586,7 @@ struct SettingsPrivacyViewModelTests {
     func sessionTransitionDuringConfirmationSuppressesOldFeedback() async {
         let service = MockPrivacyService()
         let session = MockPrivacySession()
-        let gate = PrivacyAsyncGate<PrivacySettings>()
+        let gate = AsyncGate<PrivacySettings>()
         let model = SettingsPrivacyViewModel(service: service, session: session)
         await model.load()
         service.saveHandler = { _, _, _ in .unconfirmed }
@@ -614,7 +614,7 @@ struct SettingsPrivacyViewModelTests {
     func realServiceMissingUIDHasOneReadOnlyConfirmationOutsideSaving() async throws {
         for actual: PrivacyVisibility? in [.private, .following, nil] {
             let transport = MockPrivacyTransport()
-            let gate = PrivacyAsyncGate<PrivacySettingsResponseDTO>()
+            let gate = AsyncGate<PrivacySettingsResponseDTO>()
             let model = SettingsPrivacyViewModel(
                 service: PrivacySettingsService(transport: transport),
                 session: MockPrivacySession()

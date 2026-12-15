@@ -122,7 +122,7 @@ final class SearchViewModelTests {
     @Test
     func returningToSameTagQueryIgnoresEarlierLookup() async {
         let service = MockVideoSearchService()
-        let gate = BlockingAsyncGate<[VideoTag]>()
+        let gate = AsyncGate<[VideoTag]>()
         service.suggestionHandler = { _ in try await gate.value() }
         let model = makeViewModel(service: service)
         model.selectScope(.tag)
@@ -147,7 +147,7 @@ final class SearchViewModelTests {
         model.submitKeyword()
         await model.loadIfNeeded()
 
-        let gate = BlockingAsyncGate<[ThumbVideoItem]>()
+        let gate = AsyncGate<[ThumbVideoItem]>()
         service.keywordHandler = { _ in try await gate.value() }
         let refresh = Task { await model.load() }
         await gate.waitUntilStarted()
@@ -164,8 +164,8 @@ final class SearchViewModelTests {
     func newQueryResetsResultsButRefreshKeepsPreviousVisible() async {
         let service = MockVideoSearchService()
         let first = [SearchTestSupport.video(1)]
-        let gate = BlockingAsyncGate<[ThumbVideoItem]>()
-        let nextGate = BlockingAsyncGate<[ThumbVideoItem]>()
+        let gate = AsyncGate<[ThumbVideoItem]>()
+        let nextGate = AsyncGate<[ThumbVideoItem]>()
         service.keywordHandler = { _ in first }
         let model = makeViewModel(service: service)
 
@@ -321,7 +321,7 @@ final class SearchViewModelTests {
     func sessionChangeDuringRequestDiscardsResult() async {
         let service = MockVideoSearchService()
         let session = MockSearchSession()
-        let gate = BlockingAsyncGate<[ThumbVideoItem]>()
+        let gate = AsyncGate<[ThumbVideoItem]>()
         service.keywordHandler = { _ in try await gate.value() }
         let model = makeViewModel(service: service, session: session)
         model.query = "one"
@@ -466,8 +466,8 @@ final class SearchViewModelTests {
     @Test(arguments: ["new", "old"], [false, true])
     func supersededQueryFailureDoesNotTouchNewLoadingState(nextQuery: String, cancelled: Bool) async {
         let service = MockVideoSearchService()
-        let oldGate = BlockingAsyncGate<[ThumbVideoItem]>()
-        let newGate = BlockingAsyncGate<[ThumbVideoItem]>()
+        let oldGate = AsyncGate<[ThumbVideoItem]>()
+        let newGate = AsyncGate<[ThumbVideoItem]>()
         service.keywordHandler = { _ in try await oldGate.value() }
         let model = makeViewModel(service: service)
 

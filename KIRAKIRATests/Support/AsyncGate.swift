@@ -1,8 +1,8 @@
 import Foundation
 
-/// Ignores cancellation intentionally, allowing tests to deliver a stale server response.
+/// Ignores cancellation intentionally so tests can deliver late or stale responses deterministically. Use one gate per request.
 @MainActor
-final class BlockingAsyncGate<Value> {
+final class AsyncGate<Value> {
     private var continuation: CheckedContinuation<Value, Error>?
     private var startWaiters: [CheckedContinuation<Void, Never>] = []
     private var started = false

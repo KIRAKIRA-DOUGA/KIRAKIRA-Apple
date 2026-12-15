@@ -18,6 +18,7 @@ struct TagViewModelTests {
         await model.load()
 
         #expect(requested == [[7]])
+        #expect(service.lookupIDs == [7])
         #expect(model.videos.value?.map(\.videoId) == [1])
     }
 
@@ -38,6 +39,7 @@ struct TagViewModelTests {
         await model.load()
 
         #expect(service.tagCalls == 0)
+        #expect(service.lookupIDs.isEmpty)
         #expect(model.videos == .empty)
     }
 
@@ -82,5 +84,52 @@ struct TagViewModelTests {
 
         #expect(tag.originalName == "Minecraft")
         #expect(SearchTestSupport.tag(2).originalName == nil)
+    }
+
+    @Test func nameFailureCanBeRetriedWithoutReloadingVideos() async {
+        let service = MockVideoSearchService()
+        service.lookupHandler = { _ in throw URLError(.timedOut) }
+        service.tagHandler = { _ in [SearchTestSupport.video(1)] }
+        let model = TagViewModel(tag: SearchTestSupport.tag(7), service: service)
+        await model.load()
+        #expect(model.tag.errorMessage != nil)
+        #expect(model.videos.value?.count == 1)
+        let fresh = SearchTestSupport.tag(7, name: "Updated")
+        service.lookupHandler = { _ in fresh }
+        await model.loadTag()
+        #expect(model.tag.value == fresh)
+        #expect(service.tagCalls == 1 && service.lookupIDs == [7, 7])
+        service.tagHandler = { _ in throw URLError(.timedOut) }
+        await model.loadVideos()
+        #expect(model.videoRefreshError != nil && model.videos.value?.count == 1)
+        #expect(service.lookupIDs.count == 2)
+    }
+
+    @Test func failedRefreshAndCancellationKeepLoadedNames() async {
+        let service = MockVideoSearchService()
+        let tag = SearchTestSupport.tag(7)
+        service.lookupHandler = { _ in tag }
+        let model = TagViewModel(tag: tag, service: service)
+        await model.loadTag()
+        service.lookupHandler = { _ in throw URLError(.timedOut) }
+        await model.loadTag()
+        #expect(model.tag.value == tag && model.tagRefreshError != nil)
+        service.lookupHandler = { _ in throw CancellationError() }
+        await model.loadTag()
+        #expect(model.tag.value == tag && model.tagRefreshError == nil)
+    }
+
+    @Test func staleSessionCannotPublishDelayedNames() async {
+        let session = AuthSession()
+        let service = MockVideoSearchService()
+        let gate = AsyncGate<VideoTag?>()
+        service.lookupHandler = { _ in try await gate.value() }
+        let model = TagViewModel(tag: VideoTag(tagId: 7), service: service, session: session)
+        let task = Task { await model.loadTag() }
+        await gate.waitUntilStarted()
+        session.activate(PrivacyTestSupport.credentials())
+        gate.resume(.success(SearchTestSupport.tag(7)))
+        await task.value
+        #expect(model.tag.value == nil)
     }
 }

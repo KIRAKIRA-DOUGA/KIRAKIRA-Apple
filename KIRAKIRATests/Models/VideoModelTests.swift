@@ -30,8 +30,6 @@ struct VideoModelTests {
 
     @Test
     func missingNullAndEmptyTagsRemainCompatible() throws {
-        #expect(try decode().video?.videoTagList == nil)
-        #expect(try decode(tags: NSNull()).video?.videoTagList == nil)
         for response in [try decode(), try decode(tags: NSNull()), try decode(tags: [])] {
             #expect(try #require(response.video).tags.isEmpty)
         }

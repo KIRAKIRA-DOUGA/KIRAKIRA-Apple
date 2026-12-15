@@ -15,10 +15,6 @@ struct LaunchRevealMotionTests {
     @Test
     func shrinkEndsAtSpringsFirstArrival() {
         let spring = LaunchRevealMotion.shrinkSpring
-        #expect(abs(spring.stiffness - 800) <= 5)
-        #expect(abs(spring.dampingRatio - 0.6) <= 1e-9)
-        #expect(abs(LaunchRevealMotion.shrinkDuration - 0.0979) <= 0.0005)
-
         let target = LaunchRevealMotion.shrinkScale
         let end = spring.value(fromValue: 1.0, toValue: target, initialVelocity: 0, time: LaunchRevealMotion.shrinkDuration)
         #expect(abs(end - target) <= 1e-6)

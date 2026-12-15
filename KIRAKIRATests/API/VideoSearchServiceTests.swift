@@ -5,6 +5,25 @@ import Testing
 @Suite
 @MainActor
 struct VideoSearchServiceTests {
+    @Test func lookupUsesExistingPublicTagEndpointAndRejectsMismatchedIDs() async throws {
+        let request = try Endpoint.getVideoTag(id: 7).makeURLRequest(baseURL: "https://example.invalid")
+        #expect(request.url?.path == "/video/tag/get" && request.httpMethod == "POST")
+        let data = try #require(request.httpBody)
+        let body = try JSONDecoder().decode([String: [Int]].self, from: data)
+        #expect(body == ["tagId": [7]])
+        let transport = MockVideoSearchTransport()
+        let service = VideoSearchService(transport: transport)
+        transport.lookupResponse = .init(success: true, message: nil, result: [])
+        #expect(try await service.tag(id: 7) == nil)
+        let match = SearchTestSupport.tag(7)
+        transport.lookupResponse = .init(success: true, message: nil, result: [match])
+        #expect(try await service.tag(id: 7) == match)
+        transport.lookupResponse = .init(success: true, message: nil, result: [match, SearchTestSupport.tag(8)])
+        await #expect(throws: VideoSearchError.self) { try await service.tag(id: 7) }
+        transport.lookupResponse = .init(success: true, message: nil, result: nil)
+        await #expect(throws: VideoSearchError.self) { try await service.tag(id: 7) }
+    }
+
     @Test
     func searchEndpointsEncodeQueryAndUseExpectedPaths() throws {
         let baseURL = "https://rosales.kirakira.moe"

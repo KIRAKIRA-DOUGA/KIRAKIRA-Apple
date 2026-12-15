@@ -12,7 +12,7 @@ struct SettingsBlockingViewModelTests {
     @Test
     func overviewReadsAllFiveFirstPagesConcurrentlyAndReusesThem() async {
         let categories = BlockingRuleCategory.allCases
-        let gates = Dictionary(uniqueKeysWithValues: categories.map { ($0, BlockingAsyncGate<BlockingRulePage>()) })
+        let gates = Dictionary(uniqueKeysWithValues: categories.map { ($0, AsyncGate<BlockingRulePage>()) })
         let service = MockBlockingService()
         service.loadHandler = { category, _, _, _ in try await #require(gates[category]).value() }
         let model = SettingsBlockingViewModel(service: service, session: MockBlockingSession())
@@ -112,7 +112,7 @@ struct SettingsBlockingViewModelTests {
 
     @Test
     func lateReadAfterDisappearanceCannotReplaceNewLoadInSameSession() async {
-        let gate = BlockingAsyncGate<BlockingRulePage>()
+        let gate = AsyncGate<BlockingRulePage>()
         let service = MockBlockingService()
         service.loadHandler = { category, page, _, _ in
             if category == .keyword { return try await gate.value() }
@@ -137,7 +137,7 @@ struct SettingsBlockingViewModelTests {
         let model = SettingsBlockingViewModel(service: service, session: MockBlockingSession())
         await model.loadIfNeeded()
 
-        let gate = BlockingAsyncGate<BlockingRulePage>()
+        let gate = AsyncGate<BlockingRulePage>()
         service.loadHandler = { category, page, _, _ in
             if category == .keyword { return try await gate.value() }
             return BlockingRulePage(entries: [], total: 0, page: page)
@@ -168,7 +168,7 @@ struct SettingsBlockingViewModelTests {
         let model = SettingsBlockingViewModel(service: service, session: MockBlockingSession())
         await model.loadIfNeeded()
         let detail = model.rulesModel(for: .keyword)
-        let gate = BlockingAsyncGate<BlockingRulePage>()
+        let gate = AsyncGate<BlockingRulePage>()
         service.loadHandler = { category, page, _, _ in
             if category == .keyword { return try await gate.value() }
             return BlockingRulePage(entries: [], total: 0, page: page)
@@ -231,7 +231,7 @@ struct SettingsBlockingViewModelTests {
 
     @Test
     func sessionChangeDiscardsOldCountsAndGuestDoesNotRead() async {
-        let gate = BlockingAsyncGate<BlockingRulePage>()
+        let gate = AsyncGate<BlockingRulePage>()
         let service = MockBlockingService()
         let session = MockBlockingSession()
         let model = SettingsBlockingViewModel(service: service, session: session)

@@ -42,7 +42,7 @@ struct SettingsInvitationsViewModelTests {
         await model.load()
         #expect(!model.creationSucceeded)
         let code = invitation()
-        let readGate = InvitationAsyncGate<[Invitation]>()
+        let readGate = AsyncGate<[Invitation]>()
         service.createHandler = { _ in .created(code) }
         service.loadHandler = { _ in try await readGate.value() }
         model.requestCreation()
@@ -58,7 +58,7 @@ struct SettingsInvitationsViewModelTests {
         model.clearMessage()
         #expect(model.creationSucceeded, "Toast consumption must not consume the button feedback")
 
-        let writeGate = InvitationAsyncGate<InvitationCreationResult>()
+        let writeGate = AsyncGate<InvitationCreationResult>()
         service.createHandler = { _ in try await writeGate.value() }
         model.requestCreation()
         #expect(!model.creationSucceeded, "Each new attempt resets the previous completion")
@@ -178,7 +178,7 @@ struct SettingsInvitationsViewModelTests {
         service.loadHandler = { _ in [code] }
         let model = SettingsInvitationsViewModel(service: service, session: MockInvitationSession())
         await model.load()
-        let gate = InvitationAsyncGate<[Invitation]>()
+        let gate = AsyncGate<[Invitation]>()
         service.loadHandler = { _ in try await gate.value() }
         let read = Task { await model.load() }
         await gate.waitUntilStarted()
@@ -204,7 +204,7 @@ struct SettingsInvitationsViewModelTests {
         let service = MockInvitationService()
         let model = SettingsInvitationsViewModel(service: service, session: MockInvitationSession())
         await model.load()
-        let gate = InvitationAsyncGate<[Invitation]>()
+        let gate = AsyncGate<[Invitation]>()
         service.loadHandler = { _ in try await gate.value() }
         let read = Task { await model.load() }
         await gate.waitUntilStarted()
@@ -221,7 +221,7 @@ struct SettingsInvitationsViewModelTests {
         let service = MockInvitationService()
         let session = MockInvitationSession()
         let credentials = session.credentials
-        let gate = InvitationAsyncGate<InvitationCreationResult>()
+        let gate = AsyncGate<InvitationCreationResult>()
         service.createHandler = { _ in try await gate.value() }
         let model = SettingsInvitationsViewModel(service: service, session: session)
         await model.load()
@@ -251,7 +251,7 @@ struct SettingsInvitationsViewModelTests {
         let model = SettingsInvitationsViewModel(service: service, session: MockInvitationSession())
         await model.load()
         let newCode = invitation()
-        let readGate = InvitationAsyncGate<[Invitation]>()
+        let readGate = AsyncGate<[Invitation]>()
         service.createHandler = { _ in .created(newCode) }
         service.loadHandler = { _ in try await readGate.value() }
         model.requestCreation()
@@ -286,7 +286,7 @@ struct SettingsInvitationsViewModelTests {
         service.loadHandler = { _ in [oldCode] }
         let model = SettingsInvitationsViewModel(service: service, session: MockInvitationSession())
         await model.load()
-        let gate = InvitationAsyncGate<[Invitation]>()
+        let gate = AsyncGate<[Invitation]>()
         service.createHandler = { _ in .unconfirmed }
         service.loadHandler = { _ in try await gate.value() }
         model.requestCreation()
@@ -324,7 +324,7 @@ struct SettingsInvitationsViewModelTests {
             service.loadHandler = { _ in [code] }
             let model = SettingsInvitationsViewModel(service: service, session: MockInvitationSession())
             await model.load()
-            let gate = InvitationAsyncGate<[Invitation]>()
+            let gate = AsyncGate<[Invitation]>()
             service.createHandler = { _ in .unconfirmed }
             service.loadHandler = { _ in try await gate.value() }
             model.requestCreation()
@@ -398,7 +398,7 @@ struct SettingsInvitationsViewModelTests {
         model.requestCreation()
         await model.waitForOperations()
         #expect(model.showConfirmationError)
-        let gate = InvitationAsyncGate<[Invitation]>()
+        let gate = AsyncGate<[Invitation]>()
         service.loadHandler = { _ in try await gate.value() }
         model.refresh()
         await gate.waitUntilStarted()
@@ -425,7 +425,7 @@ struct SettingsInvitationsViewModelTests {
         service.loadHandler = { _ in [code] }
         let model = SettingsInvitationsViewModel(service: service, session: MockInvitationSession())
         await model.load()
-        let gate = InvitationAsyncGate<[Invitation]>()
+        let gate = AsyncGate<[Invitation]>()
         service.createHandler = { _ in .unconfirmed }
         service.loadHandler = { _ in try await gate.value() }
         model.requestCreation()
@@ -452,7 +452,7 @@ struct SettingsInvitationsViewModelTests {
                 let session = MockInvitationSession()
                 let model = SettingsInvitationsViewModel(service: service, session: session)
                 await model.load()
-                let gate = InvitationAsyncGate<[Invitation]>()
+                let gate = AsyncGate<[Invitation]>()
                 service.createHandler = { _ in .unconfirmed }
                 service.loadHandler = { _ in try await gate.value() }
                 model.requestCreation()
@@ -564,7 +564,7 @@ struct SettingsInvitationsViewModelTests {
 
     func cancelledCreationWithRacingFailureDoesNotShowError() async {
         let service = MockInvitationService()
-        let gate = InvitationAsyncGate<InvitationCreationResult>()
+        let gate = AsyncGate<InvitationCreationResult>()
         service.createHandler = { _ in try await gate.value() }
         let model = SettingsInvitationsViewModel(service: service, session: MockInvitationSession())
         await model.load()
@@ -642,7 +642,7 @@ struct SettingsInvitationsViewModelTests {
         let session = MockInvitationSession()
         let original = session.credentials
         let model = SettingsInvitationsViewModel(service: service, session: session)
-        let gate = InvitationAsyncGate<[Invitation]>()
+        let gate = AsyncGate<[Invitation]>()
         service.loadHandler = { _ in try await gate.value() }
         let oldRead = Task { await model.load() }
         await gate.waitUntilStarted()
@@ -663,8 +663,8 @@ struct SettingsInvitationsViewModelTests {
         let service = MockInvitationService()
         let session = MockInvitationSession()
         let model = SettingsInvitationsViewModel(service: service, session: session)
-        let oldGate = InvitationAsyncGate<InvitationCreationResult>()
-        let newGate = InvitationAsyncGate<InvitationCreationResult>()
+        let oldGate = AsyncGate<InvitationCreationResult>()
+        let newGate = AsyncGate<InvitationCreationResult>()
         await model.load()
         service.createHandler = { _ in try await oldGate.value() }
         model.requestCreation()
@@ -691,7 +691,7 @@ struct SettingsInvitationsViewModelTests {
     func disappearReappearIgnoresOldReadInSameSession() async {
         let service = MockInvitationService()
         let model = SettingsInvitationsViewModel(service: service, session: MockInvitationSession())
-        let gate = InvitationAsyncGate<[Invitation]>()
+        let gate = AsyncGate<[Invitation]>()
         service.loadHandler = { _ in try await gate.value() }
         let oldRead = Task { await model.load() }
         await gate.waitUntilStarted()
@@ -710,7 +710,7 @@ struct SettingsInvitationsViewModelTests {
         let service = MockInvitationService()
         let model = SettingsInvitationsViewModel(service: service, session: MockInvitationSession())
         await model.load()
-        let gate = InvitationAsyncGate<InvitationCreationResult>()
+        let gate = AsyncGate<InvitationCreationResult>()
         service.createHandler = { _ in try await gate.value() }
         model.requestCreation()
         await gate.waitUntilStarted()
@@ -775,7 +775,7 @@ struct SettingsInvitationsViewModelTests {
         let model = SettingsInvitationsViewModel(service: service, session: session)
         await model.load()
         let code = invitation()
-        let gate = InvitationAsyncGate<[Invitation]>()
+        let gate = AsyncGate<[Invitation]>()
         service.createHandler = { _ in .created(code) }
         service.loadHandler = { _ in try await gate.value() }
         model.requestCreation()
@@ -802,8 +802,8 @@ struct SettingsInvitationsViewModelTests {
         let service = MockInvitationService()
         let model = SettingsInvitationsViewModel(service: service, session: MockInvitationSession())
         await model.load()
-        let oldGate = InvitationAsyncGate<InvitationCreationResult>()
-        let newGate = InvitationAsyncGate<InvitationCreationResult>()
+        let oldGate = AsyncGate<InvitationCreationResult>()
+        let newGate = AsyncGate<InvitationCreationResult>()
         service.createHandler = { _ in try await oldGate.value() }
         model.requestCreation()
         await oldGate.waitUntilStarted()
@@ -833,7 +833,7 @@ struct SettingsInvitationsViewModelTests {
         let service = MockInvitationService()
         let model = SettingsInvitationsViewModel(service: service, session: MockInvitationSession())
         await model.load()
-        let gate = InvitationAsyncGate<[Invitation]>()
+        let gate = AsyncGate<[Invitation]>()
         service.loadHandler = { _ in try await gate.value() }
         model.refresh()
         await gate.waitUntilStarted()

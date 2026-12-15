@@ -6,16 +6,10 @@ import Testing
 @MainActor
 struct CommentModelTests {
     @Test
-    func emptyCommentsWithoutAggregateCountDecode() throws {
-        let response = try decode(#"{"success":true,"videoCommentList":[]}"#)
-        #expect(response.videoCommentCount == 0)
-        #expect(response.videoCommentList.isEmpty)
-    }
-
-    @Test
     func missingNullAndEmptyCommentsDecodeAsEmpty() throws {
         for json in [
             #"{"success":true}"#,
+            #"{"success":true,"videoCommentList":[]}"#,
             #"{"success":true,"videoCommentCount":null,"videoCommentList":null}"#,
             #"{"success":true,"videoCommentCount":0,"videoCommentList":[]}"#,
         ] {

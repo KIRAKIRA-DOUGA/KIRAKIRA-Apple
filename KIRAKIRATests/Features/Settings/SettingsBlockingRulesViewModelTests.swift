@@ -107,7 +107,7 @@ struct SettingsBlockingRulesViewModelTests {
     @Test
 
     func paginationDoesNotOverlapAnotherAppendOrRefresh() async {
-        let gate = BlockingAsyncGate<BlockingRulePage>()
+        let gate = AsyncGate<BlockingRulePage>()
         let service = MockBlockingService()
         service.loadHandler = { _, _, _, _ in self.page([self.rule("first")], total: 3) }
         let model = makeModel(service)
@@ -252,7 +252,7 @@ struct SettingsBlockingRulesViewModelTests {
             service.loadHandler = { _, page, _, _ in self.page(firstPage, total: 40, number: page) }
             let model = makeModel(service)
             await model.load()
-            let synchronization = BlockingAsyncGate<BlockingRulePage>()
+            let synchronization = AsyncGate<BlockingRulePage>()
             service.loadHandler = { _, _, _, _ in try await synchronization.value() }
             model.remove(original[0])
             await synchronization.waitUntilStarted()
@@ -655,7 +655,7 @@ struct SettingsBlockingRulesViewModelTests {
         let relationships = RelationshipStore(apiService: ControlledRelationshipAPI(), session: session)
         let user = relationships.relationship(for: 42)
         let service = MockBlockingService()
-        let gate = BlockingAsyncGate<BlockingMutationResult>()
+        let gate = AsyncGate<BlockingMutationResult>()
         service.changeHandler = { _, _, _, _ in try await gate.value() }
         let model = SettingsBlockingRulesViewModel(
             category: .block, service: service, session: session, relationships: relationships
@@ -700,7 +700,7 @@ struct SettingsBlockingRulesViewModelTests {
     @Test
 
     func writingProtectionEndsBeforeReadOnlyConfirmationCompletes() async {
-        let gate = BlockingAsyncGate<BlockingRulePage>()
+        let gate = AsyncGate<BlockingRulePage>()
         let service = MockBlockingService()
         service.changeHandler = { _, _, _, _ in .unconfirmed }
         let model = makeModel(service)
@@ -758,7 +758,7 @@ struct SettingsBlockingRulesViewModelTests {
     @Test
 
     func cancelledSentWriteReconcilesOnReentryWithoutAutomaticReplay() async {
-        let gate = BlockingAsyncGate<BlockingMutationResult>()
+        let gate = AsyncGate<BlockingMutationResult>()
         let service = MockBlockingService()
         service.changeHandler = { _, _, _, _ in try await gate.value() }
         let model = makeModel(service)
@@ -826,7 +826,7 @@ struct SettingsBlockingRulesViewModelTests {
     @Test
 
     func lateReadAfterLeavingCannotReplaceNewContentInSameSession() async {
-        let gate = BlockingAsyncGate<BlockingRulePage>()
+        let gate = AsyncGate<BlockingRulePage>()
         let service = MockBlockingService()
         service.loadHandler = { _, _, _, _ in try await gate.value() }
         let model = makeModel(service)
@@ -844,8 +844,8 @@ struct SettingsBlockingRulesViewModelTests {
     @Test
 
     func oldWriteCannotClearNewWriteProgressAfterSameSessionReentry() async {
-        let oldGate = BlockingAsyncGate<BlockingMutationResult>()
-        let newGate = BlockingAsyncGate<BlockingMutationResult>()
+        let oldGate = AsyncGate<BlockingMutationResult>()
+        let newGate = AsyncGate<BlockingMutationResult>()
         let service = MockBlockingService()
         service.changeHandler = { _, _, _, _ in try await oldGate.value() }
         let model = makeModel(service)
@@ -895,7 +895,7 @@ struct SettingsBlockingRulesViewModelTests {
     @Test
 
     func sessionChangeDiscardsSentWriteAndPendingOperation() async {
-        let gate = BlockingAsyncGate<BlockingMutationResult>()
+        let gate = AsyncGate<BlockingMutationResult>()
         let service = MockBlockingService()
         let session = MockBlockingSession()
         service.changeHandler = { _, _, _, _ in try await gate.value() }
@@ -921,8 +921,8 @@ struct SettingsBlockingRulesViewModelTests {
     @Test
 
     func staleUserLookupCannotReplaceNewLookupOrClearItsProgress() async {
-        let oldGate = BlockingAsyncGate<BlockingUser>()
-        let newGate = BlockingAsyncGate<BlockingUser>()
+        let oldGate = AsyncGate<BlockingUser>()
+        let newGate = AsyncGate<BlockingUser>()
         let service = MockBlockingService()
         service.lookupHandler = { uid, _ in
             if uid == 42 { return try await oldGate.value() }
@@ -954,7 +954,7 @@ struct SettingsBlockingRulesViewModelTests {
     @Test
 
     func closingEditorDiscardsLateTagSearch() async {
-        let gate = BlockingAsyncGate<[VideoTag]>()
+        let gate = AsyncGate<[VideoTag]>()
         let service = MockBlockingService()
         service.searchHandler = { _, _ in try await gate.value() }
         let model = makeModel(service, category: .tag)
@@ -978,7 +978,7 @@ struct SettingsBlockingRulesViewModelTests {
     @Test
 
     func lookupSessionTransitionDiscardsLateProfile() async {
-        let gate = BlockingAsyncGate<BlockingUser>()
+        let gate = AsyncGate<BlockingUser>()
         let service = MockBlockingService()
         let session = MockBlockingSession()
         service.lookupHandler = { _, _ in try await gate.value() }
