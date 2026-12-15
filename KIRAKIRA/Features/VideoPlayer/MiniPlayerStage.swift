@@ -486,7 +486,11 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
             activeGesture = gesture
             let direction = delta == .zero ? gesture.velocity(in: self) : delta
             handleDrag = MiniPlayerHandleDrag(
-                start: handle.beginDrag(), right: placement.right, initialDirection: direction)
+                start: handle.beginDrag(),
+                right: placement.right,
+                initialDirection: direction,
+                pictureHeight: placement.size(in: available, aspect: aspect).height
+            )
             fallthrough
         case .changed, .ended:
             guard activeGesture === gesture, let drag = handleDrag else { return }
@@ -513,7 +517,7 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
                 placement.settle(panel.frame, velocity: velocity, in: available, allowTuck: false)
                 settle(velocity: velocity)
             } else {
-                placement.settleVertically(handle.frame, velocity: velocity.y, in: available)
+                placement.settleVertically(handle.frame, velocity: velocity.y, in: available, span: drag.span)
                 settle(velocity: CGPoint(x: 0, y: velocity.y))
             }
         case .cancelled, .failed:
@@ -609,8 +613,10 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
         var target = placement.frame(in: available, aspect: aspect)
         if placement.tucked {
             target = placement.tuckedFrame(in: available, bounds: bounds, size: target.size)
-            handle.place(placement.handleFrame(in: available, bounds: bounds),
-                         right: placement.right, velocityY: velocity.y, animated: animated)
+            handle.place(
+                placement.handleFrame(in: available, bounds: bounds, pictureHeight: target.height),
+                right: placement.right, velocityY: velocity.y, animated: animated
+            )
         }
         handle.setVisible(placement.tucked, animated: animated)
         panel.isTucked = placement.tucked

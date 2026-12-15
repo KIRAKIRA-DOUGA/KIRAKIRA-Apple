@@ -107,7 +107,7 @@ struct MiniPlayerPlacementTests {
         #expect(tucked.size == frame.size)
         #expect(tucked.midY == safeArea.midY)
         #expect(right ? tucked.minX >= bounds.maxX : tucked.maxX <= bounds.minX)
-        let handle = placement.handleFrame(in: safeArea, bounds: bounds)
+        let handle = placement.handleFrame(in: safeArea, bounds: bounds, pictureHeight: tucked.height)
         #expect(bounds.contains(handle) && !handle.isEmpty)
         #expect(handle.midY == safeArea.midY)
         #expect(right ? handle.maxX == bounds.maxX : handle.minX == bounds.minX)
@@ -124,8 +124,8 @@ struct MiniPlayerPlacementTests {
         #expect(placement.tucked)
         #expect(bottom ? tucked.maxY == picture.maxY : tucked.minY == picture.minY)
         #expect(tucked.size == picture.size)
-        let handle = placement.handleFrame(in: safeArea, bounds: bounds)
-        #expect(bottom ? handle.maxY == picture.maxY : handle.minY == picture.minY)
+        let handle = placement.handleFrame(in: safeArea, bounds: bounds, pictureHeight: tucked.height)
+        #expect(handle.midY == picture.midY)
         placement.tucked = false
         #expect(placement.frame(in: safeArea, aspect: 16 / 9) == picture)
     }
@@ -134,14 +134,18 @@ struct MiniPlayerPlacementTests {
     func slidingThenPullingOutUsesSameSideAndHeight(right: Bool) {
         let bounds = CGRect(x: 0, y: 0, width: 384, height: 820)
         var placement = MiniPlayerPlacement(right: right, tucked: true, preferredWidth: 240)
-        let handle = placement.handleFrame(in: safeArea, bounds: bounds)
-        let drag = MiniPlayerHandleDrag(start: handle, right: right, initialDirection: CGPoint(x: 2, y: -10))
+        let size = placement.size(in: safeArea, aspect: 16 / 9)
+        let handle = placement.handleFrame(in: safeArea, bounds: bounds, pictureHeight: size.height)
+        let drag = MiniPlayerHandleDrag(
+            start: handle, right: right, initialDirection: CGPoint(x: 2, y: -10), pictureHeight: size.height
+        )
         let slide = CGPoint(x: right ? -18 : 18, y: safeArea.midY - handle.midY)
         let center = drag.handleCenter(translation: slide, in: safeArea)
         #expect(center == safeArea.midY && drag.pullDistance(slide) == 0)
-        placement.settleVertically(handle.offsetBy(dx: 0, dy: slide.y), velocity: 0, in: safeArea)
+        placement.settleVertically(
+            handle.offsetBy(dx: 0, dy: slide.y), velocity: 0, in: safeArea, span: drag.span
+        )
         #expect(placement.tucked && placement.vertical == .middle && placement.right == right)
-        let size = placement.size(in: safeArea, aspect: 16 / 9)
         let start = placement.tuckedFrame(in: safeArea, bounds: bounds, size: size)
         let pull = drag.pullDistance(CGPoint(x: right ? -92 : 92, y: slide.y))
         let picture = drag.pictureFrame(from: start, pull: pull, centerY: center, in: safeArea, bounds: bounds)
@@ -150,6 +154,50 @@ struct MiniPlayerPlacementTests {
         #expect(bounds.intersection(picture).width == pull)
         placement.settle(picture, velocity: .zero, in: safeArea, allowTuck: false)
         #expect(!placement.tucked && placement.vertical == .middle && placement.right == right)
+    }
+
+    @Test(arguments: [MiniPlayerPlacement.VerticalDock.top, .bottom])
+    func pullingOutFromTopOrBottomStartsAlignedWithoutJumping(vertical: MiniPlayerPlacement.VerticalDock) {
+        let bounds = CGRect(x: 0, y: 0, width: 384, height: 820)
+        let aspect: CGFloat = 9 / 16
+        var placement = MiniPlayerPlacement(right: true, vertical: vertical, tucked: true, preferredWidth: 160)
+        let size = placement.size(in: safeArea, aspect: aspect)
+        let start = placement.tuckedFrame(in: safeArea, bounds: bounds, size: size)
+        let handle = placement.handleFrame(in: safeArea, bounds: bounds, pictureHeight: size.height)
+        #expect(abs(handle.midY - start.midY) < 0.01)
+
+        let drag = MiniPlayerHandleDrag(
+            start: handle, right: true, initialDirection: CGPoint(x: -10, y: 0), pictureHeight: size.height
+        )
+        let center = drag.handleCenter(translation: CGPoint(x: -50, y: 0), in: safeArea)
+        let pulled = drag.pictureFrame(from: start, pull: 50, centerY: center, in: safeArea, bounds: bounds)
+        #expect(abs(pulled.midY - handle.midY) < 0.01)
+
+        let opposite: CGFloat = vertical == .top ? 1 : -1
+        let toOpposite = opposite * (safeArea.height - drag.span)
+        let movedCenter = drag.handleCenter(translation: CGPoint(x: 0, y: toOpposite), in: safeArea)
+        let movedHandle = CGRect(x: handle.minX, y: movedCenter - handle.height / 2,
+                                 width: handle.width, height: handle.height)
+        placement.settleVertically(movedHandle, velocity: 0, in: safeArea, span: drag.span)
+        #expect(placement.vertical == (vertical == .top ? .bottom : .top))
+    }
+
+    @Test(arguments: [MiniPlayerPlacement.VerticalDock.top, .bottom])
+    func shortVideoKeepsHandleInsideAreaAndPullsWithoutJumping(vertical: MiniPlayerPlacement.VerticalDock) {
+        let bounds = CGRect(x: 0, y: 0, width: 384, height: 820)
+        let placement = MiniPlayerPlacement(right: true, vertical: vertical, tucked: true, preferredWidth: 160)
+        let size = placement.size(in: safeArea, aspect: 21 / 9)
+        #expect(size.height < 96)
+        let start = placement.tuckedFrame(in: safeArea, bounds: bounds, size: size)
+        let handle = placement.handleFrame(in: safeArea, bounds: bounds, pictureHeight: size.height)
+        #expect(handle.minY >= safeArea.minY && handle.maxY <= safeArea.maxY)
+
+        let drag = MiniPlayerHandleDrag(
+            start: handle, right: true, initialDirection: CGPoint(x: -10, y: 0), pictureHeight: size.height
+        )
+        let center = drag.handleCenter(translation: CGPoint(x: -50, y: 0), in: safeArea)
+        let pulled = drag.pictureFrame(from: start, pull: 50, centerY: center, in: safeArea, bounds: bounds)
+        #expect(abs(pulled.minY - start.minY) < 0.01)
     }
 
     @Test(arguments: [true, false])

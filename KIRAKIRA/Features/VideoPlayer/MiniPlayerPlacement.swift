@@ -67,8 +67,8 @@ struct MiniPlayerPlacement: Equatable {
 
     /// Use the travel of the object under the finger, so both the handle and
     /// the full picture select the nearest of their three actual resting positions.
-    mutating func settleVertically(_ frame: CGRect, velocity: CGFloat, in area: CGRect) {
-        let travel = area.height - frame.height
+    mutating func settleVertically(_ frame: CGRect, velocity: CGFloat, in area: CGRect, span: CGFloat? = nil) {
+        let travel = area.height - (span ?? frame.height)
         guard travel > 1 else { return }
         let offset = frame.midY + velocity * 0.18 - area.midY
         if offset < -travel / 4 {
@@ -90,11 +90,13 @@ struct MiniPlayerPlacement: Equatable {
         return CGRect(origin: CGPoint(x: x, y: edgeOrigin(in: area, height: size.height)), size: size)
     }
 
-    func handleFrame(in area: CGRect, bounds: CGRect) -> CGRect {
+    func handleFrame(in area: CGRect, bounds: CGRect, pictureHeight: CGFloat) -> CGRect {
         let height = min(96, area.height)
         let width: CGFloat = 44
         let x = right ? bounds.maxX - width : bounds.minX
-        return CGRect(x: x, y: edgeOrigin(in: area, height: height), width: width, height: height)
+        let span = min(area.height, max(height, pictureHeight))
+        let y = edgeOrigin(in: area, height: span) + (span - height) / 2
+        return CGRect(x: x, y: y, width: width, height: height)
     }
 
     static func dragged(_ frame: CGRect, grab: CGPoint, offset: CGPoint, scale: CGFloat) -> CGRect {
@@ -123,11 +125,13 @@ struct MiniPlayerPlacement: Equatable {
 /// room for sideways drift before the picture starts to peek out.
 struct MiniPlayerHandleDrag {
     let start: CGRect
+    let span: CGFloat
     private let direction: CGFloat
     private let tolerance: CGFloat
 
-    init(start: CGRect, right: Bool, initialDirection: CGPoint) {
+    init(start: CGRect, right: Bool, initialDirection: CGPoint, pictureHeight: CGFloat = 0) {
         self.start = start
+        span = max(start.height, pictureHeight)
         direction = right ? -1 : 1
         tolerance = abs(initialDirection.y) > abs(initialDirection.x) ? 28 : 0
     }
@@ -143,16 +147,21 @@ struct MiniPlayerHandleDrag {
     }
 
     func handleCenter(translation: CGPoint, in area: CGRect) -> CGFloat {
-        MiniPlayerPlacement.resisted(
-            start.midY + translation.y, lower: area.minY + start.height / 2,
-            upper: area.maxY - start.height / 2, limit: 32)
+        let halfSpan = min(area.height, span) / 2
+        return MiniPlayerPlacement.resisted(
+            start.midY + translation.y,
+            lower: area.minY + halfSpan,
+            upper: area.maxY - halfSpan,
+            limit: 32
+        )
     }
 
     func pictureFrame(from picture: CGRect, pull: CGFloat, centerY: CGFloat, in area: CGRect, bounds: CGRect) -> CGRect {
         // Map the handle's travel onto the picture's travel, keeping the same
-        // alignment at the top, middle and bottom even for tall videos.
-        let travel = area.height - start.height
-        let fraction = travel > 1 ? min(1, max(0, (centerY - start.height / 2 - area.minY) / travel)) : 0.5
+        // alignment at the top, middle and bottom even for tall or short videos.
+        let effectiveSpan = min(area.height, max(start.height, picture.height))
+        let travel = area.height - effectiveSpan
+        let fraction = travel > 1 ? min(1, max(0, (centerY - effectiveSpan / 2 - area.minY) / travel)) : 0.5
         let x = min(bounds.maxX, max(bounds.minX - picture.width, picture.minX + direction * pull))
         let y = area.minY + fraction * max(0, area.height - picture.height)
         return CGRect(origin: CGPoint(x: x, y: y), size: picture.size)
