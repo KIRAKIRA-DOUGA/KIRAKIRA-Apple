@@ -12,6 +12,7 @@ struct VideoDetailTabs<Info: View>: View {
     var pull: VideoPullDismissal? = nil
     var canSwipeBack: Bool = false
     var onSwipeBack: (() -> Void)? = nil
+    var onOpenUser: (Int) -> Void = { _ in }
     @ViewBuilder let info: (_ isActive: Bool) -> Info
     @Environment(AppServices.self) private var services
     @Environment(\.locale) private var locale
@@ -100,7 +101,7 @@ struct VideoDetailTabs<Info: View>: View {
         case .comments:
             CommentsView(
                 videoId: videoId, commentViewModel: commentViewModel, sendContent: $pageState.commentDraft,
-                scrollState: pageState.commentsScroll, isActive: isActive
+                scrollState: pageState.commentsScroll, isActive: isActive, onOpenUser: onOpenUser
             )
         case .danmakus:
             DanmakuView(

@@ -7,6 +7,7 @@ struct CommentsView<Header: View>: View {
     @Binding var sendContent: String
     let scrollState: PageScrollState<String>
     let isActive: Bool
+    let onOpenUser: (Int) -> Void
     private let header: Header
 
     init(
@@ -15,6 +16,7 @@ struct CommentsView<Header: View>: View {
         sendContent: Binding<String>,
         scrollState: PageScrollState<String>,
         isActive: Bool,
+        onOpenUser: @escaping (Int) -> Void = { _ in },
         @ViewBuilder header: () -> Header = { EmptyView() }
     ) {
         self.videoId = videoId
@@ -22,6 +24,7 @@ struct CommentsView<Header: View>: View {
         self._sendContent = sendContent
         self.scrollState = scrollState
         self.isActive = isActive
+        self.onOpenUser = onOpenUser
         self.header = header()
     }
 
@@ -68,7 +71,7 @@ struct CommentsView<Header: View>: View {
         ) {
             header
         } row: { comment in
-            CommentItemView(comment: comment)
+            CommentItemView(comment: comment, onOpenUser: onOpenUser)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 12)
         }

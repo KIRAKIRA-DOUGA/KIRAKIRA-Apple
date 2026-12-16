@@ -23,6 +23,7 @@ nonisolated struct VideoRequestCommentDTO: Decodable, Sendable {
 
 nonisolated struct VideoCommentDTO: Codable, Identifiable, Equatable {
     let _id: String
+    let uid: Int
     let text: String  // the comment text
     let commentIndex: Int
     let emitTime: Date

@@ -306,6 +306,7 @@ struct VideoDetailView: View {
             pull: inSheet ? nil : pull,
             canSwipeBack: !inSheet && canSwipeBack,
             onSwipeBack: inSheet ? nil : { closePlayer() },
+            onOpenUser: { infoRoute.wrappedValue = .user($0) },
             info: { isActive in
                 info(for: video, isActive: isActive, route: infoRoute)
             }

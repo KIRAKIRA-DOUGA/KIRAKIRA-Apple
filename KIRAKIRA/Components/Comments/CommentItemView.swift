@@ -2,25 +2,39 @@ import SwiftUI
 
 struct CommentItemView: View {
     let comment: VideoCommentDTO
+    let onOpenUser: (Int) -> Void
     @State private var isRelativeTime: Bool = false
 
     var body: some View {
         HStack(alignment: .top) {
-            UserAvatarView(imageId: comment.userInfo.avatar)
-                .frame(width: 40, height: 40)
+            Button {
+                onOpenUser(comment.uid)
+            } label: {
+                UserAvatarView(imageId: comment.userInfo.avatar)
+                    .frame(width: 40, height: 40)
+            }
+            .buttonStyle(.plain)
+            .contentShape(.circle)
+            .accessibilityLabel(comment.userInfo.userNickname)
 
             HStack {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .top) {
-                        VStack(alignment: .leading) {
-                            Text(verbatim: comment.userInfo.userNickname)
-                                .font(.subheadline)
-                                .fontWeight(.medium)
-                            Text(verbatim: "@\(comment.userInfo.username)")
-                                .font(.caption)
-                                .fontDesign(.monospaced)
-                                .foregroundStyle(.secondary)
+                        Button {
+                            onOpenUser(comment.uid)
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(verbatim: comment.userInfo.userNickname)
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                Text(verbatim: "@\(comment.userInfo.username)")
+                                    .font(.caption)
+                                    .fontDesign(.monospaced)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .contentShape(.rect)
                         }
+                        .buttonStyle(.plain)
                         Spacer()
                         HStack {
                             Text(comment.emitTime, format: .smart)
