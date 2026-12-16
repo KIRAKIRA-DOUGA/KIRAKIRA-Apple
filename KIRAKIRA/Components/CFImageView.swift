@@ -49,7 +49,7 @@ struct CFImageView: View {
             let image = KFImage(CFImageURLBuilder.url(for: imageId, pixelWidth: width))
                 .placeholder {
                     Rectangle()
-                        .fill(Color.gray.opacity(0.3))
+                        .fill(Color(.tertiarySystemFill))
                 }
                 .cancelOnDisappear(true)
                 .fade(duration: 0.25)
@@ -73,7 +73,7 @@ struct UserAvatarView: View {
     var body: some View {
         Group {
             if let imageId, !imageId.isEmpty {
-                CFImageView(imageId: imageId)
+                CFImageView(imageId: imageId, contentMode: .fill)
             } else {
                 Image(systemName: "person.crop.circle.fill")
                     .resizable()

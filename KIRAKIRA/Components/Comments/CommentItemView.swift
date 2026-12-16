@@ -6,16 +6,8 @@ struct CommentItemView: View {
 
     var body: some View {
         HStack(alignment: .top) {
-            if let avatar = comment.userInfo.avatar {
-                CFImageView(imageId: avatar)
-                    .frame(width: 40, height: 40)
-                    .clipShape(.circle)
-            } else {
-                Image(systemName: "person.crop.circle")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 40, height: 40)
-            }
+            UserAvatarView(imageId: comment.userInfo.avatar)
+                .frame(width: 40, height: 40)
 
             HStack {
                 VStack(alignment: .leading, spacing: 12) {
