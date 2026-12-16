@@ -17,7 +17,7 @@ struct MyHistoryView: View {
     }
 
     private var separatorLeadingInset: CGFloat {
-        HistoryVideoItemView.thumbnailWidth + HistoryVideoItemView.contentSpacing
+        VideoRowLayout<EmptyView, EmptyView>.separatorLeadingInset
     }
 
     var body: some View {
