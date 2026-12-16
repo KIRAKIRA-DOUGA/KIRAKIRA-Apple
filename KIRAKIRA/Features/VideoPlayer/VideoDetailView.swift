@@ -65,15 +65,19 @@ struct VideoDetailView: View {
         return services.relationships.relationship(for: uid)
     }
 
+    private var canSwipeBack: Bool {
+        destination == nil && !isShowingLogin && !isShowingDetailsSheet
+            && uploaderRelationship?.errorMessage == nil && !pip.transitioning
+            && playback?.model.isScrubbing != true && !pull.isLeaving
+    }
+
     var body: some View {
         NavigationStack {
             videoContent
                 .gesture(
                     VideoEdgeBackGesture(
                         pull: pull,
-                        enabled: destination == nil && !isShowingLogin && !isShowingDetailsSheet
-                            && uploaderRelationship?.errorMessage == nil && !pip.transitioning
-                            && playback?.model.isScrubbing != true && !pull.isLeaving,
+                        enabled: canSwipeBack,
                         onCommit: closePlayer
                     )
                 )
@@ -290,17 +294,22 @@ struct VideoDetailView: View {
     }
 
     private func tabs(for video: VideoItem, showsInfoTab: Bool, inSheet: Bool = false) -> some View {
-        VideoDetailTabs(
+        let infoRoute = inSheet ? $sheetDestination : $destination
+        return VideoDetailTabs(
             videoId: videoId,
             showsInfoTab: showsInfoTab,
             addsTopPadding: verticalEdge != nil,
             commentViewModel: commentViewModel,
             danmakuViewModel: danmakuViewModel,
             pageState: pageState,
-            isPresented: inSheet || !isShowingDetailsSheet
-        ) { isActive in
-            info(for: video, isActive: isActive, route: inSheet ? $sheetDestination : $destination)
-        }
+            isPresented: inSheet || !isShowingDetailsSheet,
+            pull: inSheet ? nil : pull,
+            canSwipeBack: !inSheet && canSwipeBack,
+            onSwipeBack: inSheet ? nil : { closePlayer() },
+            info: { isActive in
+                info(for: video, isActive: isActive, route: infoRoute)
+            }
+        )
     }
 
     // A page's UIHostingController isn't inside the enclosing SwiftUI navigation stack.

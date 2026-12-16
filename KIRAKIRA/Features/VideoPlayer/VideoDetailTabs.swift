@@ -9,16 +9,40 @@ struct VideoDetailTabs<Info: View>: View {
     let danmakuViewModel: DanmakuViewModel
     @Bindable var pageState: VideoDetailPageState
     let isPresented: Bool
+    var pull: VideoPullDismissal? = nil
+    var canSwipeBack: Bool = false
+    var onSwipeBack: (() -> Void)? = nil
     @ViewBuilder let info: (_ isActive: Bool) -> Info
     @Environment(AppServices.self) private var services
     @Environment(\.locale) private var locale
     @State private var pickerHeight: CGFloat = 0
     @State private var pickerEdge = UIScrollEdgeElementContainerInteraction()
+    @State private var backDriver = VideoHorizontalBackDriver()
 
     private struct Layout: Equatable {
         let pickerHeight: CGFloat
         let isPresented: Bool
         let locale: Locale
+    }
+
+    private var leadingBackHandler: PagerLeadingBackHandler? {
+        guard let pull, let onSwipeBack else { return nil }
+        return PagerLeadingBackHandler(
+            isEnabled: canSwipeBack,
+            shouldBegin: { pan, isRightToLeft in
+                backDriver.pull = pull
+                backDriver.onCommit = onSwipeBack
+                return backDriver.shouldBegin(pan, isRightToLeft: isRightToLeft)
+            },
+            shouldRecognizeSimultaneously: { pan, other in
+                backDriver.shouldRecognizeSimultaneously(pan, with: other)
+            },
+            handleAction: { pan, isRightToLeft in
+                backDriver.pull = pull
+                backDriver.onCommit = onSwipeBack
+                backDriver.handleAction(pan, isRightToLeft: isRightToLeft)
+            }
+        )
     }
 
     var body: some View {
@@ -31,7 +55,8 @@ struct VideoDetailTabs<Info: View>: View {
         PageViewController(
             tabs: tabs, selection: tabSelection,
             layout: Layout(pickerHeight: pickerHeight, isPresented: isPresented, locale: locale),
-            pickerEdge: pickerEdge
+            pickerEdge: pickerEdge,
+            leadingBackHandler: leadingBackHandler
         ) { [pickerHeight, services, locale] tab, selected in
             page(tab, isActive: isPresented && selected)
                 .safeAreaBar(edge: .top) {

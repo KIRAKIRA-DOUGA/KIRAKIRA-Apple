@@ -437,6 +437,7 @@ private final class UserProfileContainerController<Header: View>: UIViewControll
         transitionStyle: .scroll,
         navigationOrientation: .horizontal
     )
+    private let leadingBackCoordinator = PagerLeadingBackCoordinator()
     private let headerContainerView = PassThroughHeaderView()
     private var headerHost: UIHostingController<HeaderRootView<Header>>!
     private var pickerHost: UIHostingController<PickerRootView>!
@@ -493,6 +494,14 @@ private final class UserProfileContainerController<Header: View>: UIViewControll
         pageViewController.view.backgroundColor = .clear
         view.addSubview(pageViewController.view)
         pageViewController.didMove(toParent: self)
+        leadingBackCoordinator.attachNavigationPop(
+            to: pageViewController,
+            isAtLeadingEdge: { [weak self] in
+                guard let self else { return false }
+                return !self.isTransitioning && self.currentVisibleTab() == UserViewTab.allCases.first
+            },
+            isRightToLeft: { [weak self] in self?.rightToLeft ?? false }
+        )
 
         headerContainerView.frame = view.bounds
         headerContainerView.backgroundColor = .clear
@@ -532,6 +541,16 @@ private final class UserProfileContainerController<Header: View>: UIViewControll
         showTab(selection.wrappedValue)
     }
 
+    override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+        leadingBackCoordinator.syncNavigationEdgePop(for: pageViewController)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        leadingBackCoordinator.syncNavigationEdgePop(for: pageViewController)
+    }
+
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
         syncContainerDimensions()
@@ -569,6 +588,7 @@ private final class UserProfileContainerController<Header: View>: UIViewControll
     func tearDown() {
         guard !isTornDown else { return }
         isTornDown = true
+        leadingBackCoordinator.detach()
         detachActiveScrollView()
         pickerEdge.scrollView = nil
         pageViewController.dataSource = nil

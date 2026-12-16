@@ -1,5 +1,6 @@
 import CoreGraphics
 import Testing
+import UIKit
 
 @testable import KIRAKIRA
 
@@ -34,12 +35,76 @@ struct VideoPullDismissalTests {
         #expect(pull.endEdge(translation: 40, velocity: 1100))
     }
 
+    @Test func rightToLeftEdgeBackTracksNegativeOffsetAndRespectsLayoutDirection() throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        view.semanticContentAttribute = .forceRightToLeft
+        window.addSubview(view)
+
+        let controller = VideoTransitionController()
+        let pip = PictureInPictureCoordinator { _ in nil }
+        let pull = VideoPullDismissal()
+        let cardSourceView = UIView(frame: CGRect(x: 16, y: 120, width: 160, height: 90))
+        window.addSubview(cardSourceView)
+        let anchor = VideoCardAnchor()
+        anchor.view = cardSourceView
+        anchor.videoID = 42
+        let source = try #require(VideoCardSource(anchor: anchor, videoID: 42, style: .smallCard))
+        controller.install(UIViewController(), videoID: 42, source: source, pull: pull, pip: pip)
+        window.addSubview(controller.view)
+        controller.view.frame = window.bounds
+
+        let pan = UIPanGestureRecognizer()
+        view.addGestureRecognizer(pan)
+        pull.zoomEdge = pan
+        #expect(!pull.acceptsZoom(velocity: CGVector(dx: 1200, dy: 0), in: view, at: .zero))
+        #expect(pull.acceptsZoom(velocity: CGVector(dx: -1200, dy: 0), in: view, at: .zero))
+
+        pull.beginEdge(width: 402, rightToLeft: true)
+        #expect(pull.edgeRightToLeft)
+        pull.moveEdge(160)
+        #expect(pull.endEdge(translation: 160, velocity: 500))
+        #expect(pull.phase == .committed)
+        pull.reset()
+        #expect(!pull.edgeRightToLeft)
+    }
+
     @Test func onlyPredominantlyDownwardPansBegin() {
         #expect(!VideoPullDismissal.isDownward(.zero))
         #expect(!VideoPullDismissal.isDownward(CGPoint(x: 0, y: -20)))
         #expect(!VideoPullDismissal.isDownward(CGPoint(x: 16, y: 20)))
         #expect(!VideoPullDismissal.isDownward(CGPoint(x: -16, y: 19)))
         #expect(VideoPullDismissal.isDownward(CGPoint(x: -16, y: 21)))
+    }
+
+    @Test func backDirectionFallsBackToTranslationAndRelaxesScreenEdgeAngle() {
+        // Low velocity falls back to translation.
+        #expect(VideoPullDismissal.isBackDirection(
+            velocity: .zero, translation: CGPoint(x: 8, y: 2), isRightToLeft: false, fromScreenEdge: false
+        ))
+        #expect(!VideoPullDismissal.isBackDirection(
+            velocity: CGPoint(x: 4, y: 3), translation: CGPoint(x: -12, y: 0), isRightToLeft: false, fromScreenEdge: false
+        ))
+
+        // Screen edge accepts moderate diagonal swipes, while content pans require back > abs(y).
+        #expect(VideoPullDismissal.isBackDirection(
+            velocity: CGPoint(x: 100, y: 140), translation: .zero, isRightToLeft: false, fromScreenEdge: true
+        ))
+        #expect(!VideoPullDismissal.isBackDirection(
+            velocity: CGPoint(x: 100, y: 140), translation: .zero, isRightToLeft: false, fromScreenEdge: false
+        ))
+        #expect(!VideoPullDismissal.isBackDirection(
+            velocity: CGPoint(x: 40, y: 140), translation: .zero, isRightToLeft: false, fromScreenEdge: true
+        ))
+
+        // RTL reverses horizontal expectation.
+        #expect(VideoPullDismissal.isBackDirection(
+            velocity: CGPoint(x: -100, y: 140), translation: .zero, isRightToLeft: true, fromScreenEdge: true
+        ))
+        #expect(!VideoPullDismissal.isBackDirection(
+            velocity: CGPoint(x: 100, y: 0), translation: .zero, isRightToLeft: true, fromScreenEdge: true
+        ))
     }
 
     @Test(arguments: [(400.0, 100.0), (800.0, 144.0), (1200.0, 160.0)])

@@ -13,8 +13,9 @@ final class VideoPullDismissal {
     @ObservationIgnored private var grab: CGPoint = .zero
     @ObservationIgnored private(set) var releaseVelocity: CGPoint = .zero
     @ObservationIgnored private(set) var fromEdge = false
+    @ObservationIgnored private(set) var edgeRightToLeft = false
     @ObservationIgnored private weak var zoomTouch: UITouch?
-    @ObservationIgnored fileprivate weak var zoomEdge: UIScreenEdgePanGestureRecognizer?
+    @ObservationIgnored weak var zoomEdge: UIPanGestureRecognizer?
     @ObservationIgnored private var threshold: CGFloat = 100
     @ObservationIgnored private(set) var scaleDistance: CGFloat = 1
 
@@ -25,23 +26,43 @@ final class VideoPullDismissal {
         translation.y > abs(translation.x) * 1.25
     }
 
+    static func isBackDirection(
+        velocity: CGPoint,
+        translation: CGPoint,
+        isRightToLeft: Bool,
+        fromScreenEdge: Bool
+    ) -> Bool {
+        let primaryX: CGFloat
+        let primaryY: CGFloat
+        if hypot(velocity.x, velocity.y) >= 20 {
+            primaryX = isRightToLeft ? -velocity.x : velocity.x
+            primaryY = abs(velocity.y)
+        } else {
+            primaryX = isRightToLeft ? -translation.x : translation.x
+            primaryY = abs(translation.y)
+        }
+        guard primaryX > 0 else { return false }
+        return fromScreenEdge ? primaryX > primaryY * 0.55 : primaryX > primaryY
+    }
+
     private static func isFlick(distance: CGFloat, velocity: CGFloat) -> Bool {
         distance >= 24 && velocity > 900
     }
 
     func begin(height: CGFloat, origin: CGPoint = .zero) {
-        begin(fromEdge: false, extent: height, origin: origin)
+        begin(fromEdge: false, rightToLeft: false, extent: height, origin: origin)
     }
 
-    func beginEdge(width: CGFloat, origin: CGPoint = .zero) {
-        begin(fromEdge: true, extent: width, origin: origin)
+    func beginEdge(width: CGFloat, origin: CGPoint = .zero, rightToLeft: Bool = false) {
+        begin(fromEdge: true, rightToLeft: rightToLeft, extent: width, origin: origin)
     }
 
-    private func begin(fromEdge: Bool, extent: CGFloat, origin: CGPoint) {
+    private func begin(fromEdge: Bool, rightToLeft: Bool, extent: CGFloat, origin: CGPoint) {
         guard phase == .idle, extent > 0 else { return }
         zoomTouch = nil
         zoomEdge = nil
         self.fromEdge = fromEdge
+        edgeRightToLeft = fromEdge && rightToLeft
         grab = origin
         releaseVelocity = .zero
         threshold = fromEdge ? min(extent / 3, 240) : min(max(extent * 0.18, 100), 160)
@@ -58,12 +79,13 @@ final class VideoPullDismissal {
 
     func moveEdge(_ translation: CGFloat, y: CGFloat = 0) {
         guard phase == .dragging, fromEdge else { return }
-        update(translation: translation, offset: CGPoint(x: max(0, translation), y: y))
+        let travel = max(0, translation)
+        update(translation: translation, offset: CGPoint(x: edgeRightToLeft ? -travel : travel, y: y))
     }
 
     private func update(translation: CGFloat, offset: CGPoint) {
         peak = max(peak, translation)
-        let travel = fromEdge ? offset.x : offset.y
+        let travel = fromEdge ? abs(offset.x) : offset.y
         transition?.move(from: grab, by: offset, progress: min(1, travel / scaleDistance))
     }
 
@@ -114,7 +136,10 @@ final class VideoPullDismissal {
 
     func acceptsZoom(velocity: CGVector, in view: UIView, at location: CGPoint) -> Bool {
         guard phase == .idle else { return false }
-        if let edge = zoomEdge, edge.view?.window === view.window, velocity.dx > abs(velocity.dy) {
+        if let edge = zoomEdge, edge.view?.window === view.window {
+            let backVelocity = view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? -velocity.dx : velocity.dx
+            let threshold = edge is UIScreenEdgePanGestureRecognizer ? abs(velocity.dy) * 0.55 : abs(velocity.dy)
+            guard backVelocity > 0, backVelocity > threshold else { return false }
             let point = edge.location(in: view)
             guard hypot(point.x - location.x, point.y - location.y) < 2 else { return false }
             zoomEdge = nil
@@ -153,6 +178,7 @@ final class VideoPullDismissal {
         guard phase == .dragging else { return }
         transition?.restore(animated: true)
         fromEdge = false
+        edgeRightToLeft = false
         releaseVelocity = .zero
         phase = .idle
         distance = 0
@@ -161,6 +187,7 @@ final class VideoPullDismissal {
     func reset() {
         transition?.restore(animated: false)
         fromEdge = false
+        edgeRightToLeft = false
         releaseVelocity = .zero
         zoomTouch = nil
         zoomEdge = nil
@@ -169,38 +196,113 @@ final class VideoPullDismissal {
     }
 }
 
+/// Shared horizontal back-drag driver used by both the leading screen edge and
+/// the first page of `VideoDetailTabs`.
+@MainActor
+final class VideoHorizontalBackDriver {
+    weak var pull: VideoPullDismissal?
+    var routesToZoom = false
+    var onCommit: () -> Void = {}
+
+    func shouldBegin(_ pan: UIPanGestureRecognizer, isRightToLeft: Bool, fromScreenEdge: Bool = false) -> Bool {
+        guard let pull, pull.phase == .idle, let transition = pull.transition,
+            transition.canBeginEdgeBack else { return false }
+        let window = pan.view?.window
+        let velocity = pan.velocity(in: window)
+        let translation = pan.translation(in: window)
+        guard VideoPullDismissal.isBackDirection(
+            velocity: velocity,
+            translation: translation,
+            isRightToLeft: isRightToLeft,
+            fromScreenEdge: fromScreenEdge
+        ) else { return false }
+        routesToZoom = transition.canUseNativePan
+        pull.zoomEdge = routesToZoom ? pan : nil
+        return true
+    }
+
+    func shouldRecognizeSimultaneously(_ pan: UIPanGestureRecognizer, with other: UIGestureRecognizer) -> Bool {
+        routesToZoom && other is UIPanGestureRecognizer && !(other.view is UIScrollView)
+    }
+
+    func handleAction(_ pan: UIPanGestureRecognizer, isRightToLeft: Bool) {
+        guard let pull else { return }
+        guard let window = pan.view?.window else {
+            routesToZoom = false
+            pull.cancel()
+            return
+        }
+        let translation = pan.translation(in: window)
+        // Let UIKit claim this touch during recognition. If it declines, take
+        // the original translation into the same interactive pull as the video.
+        if pan.state == .cancelled || pan.state == .failed {
+            routesToZoom = false
+            if pull.fromEdge || pull.zoomEdge === pan { pull.cancel() }
+            return
+        }
+        if routesToZoom {
+            guard pull.zoomEdge === pan, pan.state != .began else { return }
+        }
+        if pan.state == .began || routesToZoom {
+            routesToZoom = false
+            let point = pan.location(in: window)
+            let origin = CGPoint(x: point.x - translation.x, y: point.y - translation.y)
+            pull.beginEdge(width: window.bounds.width, origin: origin, rightToLeft: isRightToLeft)
+        }
+        let backTranslation = isRightToLeft ? -translation.x : translation.x
+        switch pan.state {
+        case .began, .changed:
+            pull.moveEdge(backTranslation, y: translation.y)
+        case .ended:
+            let velocity = pan.velocity(in: window)
+            let backVelocity = isRightToLeft ? -velocity.x : velocity.x
+            if pull.endEdge(translation: backTranslation, velocity: backVelocity,
+                            y: translation.y, velocityY: velocity.y) { onCommit() }
+        default: break
+        }
+    }
+}
+
 /// Only a swipe starting at the screen edge takes precedence over the pager.
 struct VideoEdgeBackGesture: UIGestureRecognizerRepresentable {
     let pull: VideoPullDismissal
     let enabled: Bool
     let onCommit: () -> Void
+    @Environment(\.layoutDirection) private var layoutDirection
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        weak var pull: VideoPullDismissal?
-        var routesToZoom = false
+        let driver = VideoHorizontalBackDriver()
+        var isRightToLeft = false
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = gestureRecognizer as? UIScreenEdgePanGestureRecognizer,
-                let pull, pull.phase == .idle, let transition = pull.transition,
-                transition.canBeginEdgeBack else { return false }
-            let velocity = pan.velocity(in: pan.view?.window)
-            guard velocity.x > abs(velocity.y) else { return false }
-            routesToZoom = transition.canUseNativePan
-            pull.zoomEdge = routesToZoom ? pan : nil
-            return true
+            guard let pan = gestureRecognizer as? UIScreenEdgePanGestureRecognizer else { return false }
+            return driver.shouldBegin(pan, isRightToLeft: isRightToLeft, fromScreenEdge: true)
         }
 
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
         ) -> Bool {
-            // The pager must wait for the edge, but UIKit's zoom pan must not.
-            other === (other.view as? UIScrollView)?.panGestureRecognizer
+            // The pager and descendant pans (e.g. VideoPullGesture) must wait for the edge,
+            // while UIKit's ancestor zoom pan must not.
+            if other === (other.view as? UIScrollView)?.panGestureRecognizer {
+                return true
+            }
+            if other is UIPanGestureRecognizer,
+                let edgeView = gestureRecognizer.view,
+                let otherView = other.view,
+                otherView !== edgeView,
+                otherView.isDescendant(of: edgeView)
+            {
+                return true
+            }
+            return false
         }
 
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
         ) -> Bool {
-            routesToZoom && other is UIPanGestureRecognizer && !(other.view is UIScrollView)
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            return driver.shouldRecognizeSimultaneously(pan, with: other)
         }
     }
 
@@ -208,45 +310,22 @@ struct VideoEdgeBackGesture: UIGestureRecognizerRepresentable {
 
     func makeUIGestureRecognizer(context: Context) -> UIScreenEdgePanGestureRecognizer {
         let pan = UIScreenEdgePanGestureRecognizer()
-        pan.edges = .left
         pan.delegate = context.coordinator
         updateUIGestureRecognizer(pan, context: context)
         return pan
     }
 
     func updateUIGestureRecognizer(_ pan: UIScreenEdgePanGestureRecognizer, context: Context) {
-        context.coordinator.pull = pull
+        let isRightToLeft = layoutDirection == .rightToLeft
+        context.coordinator.isRightToLeft = isRightToLeft
+        context.coordinator.driver.pull = pull
+        context.coordinator.driver.onCommit = onCommit
+        pan.edges = isRightToLeft ? .right : .left
         pan.isEnabled = enabled
     }
 
     func handleUIGestureRecognizerAction(_ pan: UIScreenEdgePanGestureRecognizer, context: Context) {
-        guard let window = pan.view?.window else { pull.cancel(); return }
-        let translation = pan.translation(in: window)
-        // Let UIKit claim this touch during recognition. If it declines, take
-        // the original translation into the same interactive pull as the video.
-        let coordinator = context.coordinator
-        if pan.state == .cancelled || pan.state == .failed {
-            if pull.fromEdge || pull.zoomEdge === pan { pull.cancel() }
-            return
-        }
-        if coordinator.routesToZoom {
-            guard pull.zoomEdge === pan, pan.state != .began else { return }
-        }
-        if pan.state == .began || coordinator.routesToZoom {
-            coordinator.routesToZoom = false
-            let point = pan.location(in: window)
-            let origin = CGPoint(x: point.x - translation.x, y: point.y - translation.y)
-            pull.beginEdge(width: window.bounds.width, origin: origin)
-        }
-        switch pan.state {
-        case .began, .changed:
-            pull.moveEdge(translation.x, y: translation.y)
-        case .ended:
-            let velocity = pan.velocity(in: window)
-            if pull.endEdge(translation: translation.x, velocity: velocity.x,
-                            y: translation.y, velocityY: velocity.y) { onCommit() }
-        default: break
-        }
+        context.coordinator.driver.handleAction(pan, isRightToLeft: context.coordinator.isRightToLeft)
     }
 }
 

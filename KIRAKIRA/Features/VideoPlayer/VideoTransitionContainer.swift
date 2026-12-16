@@ -307,7 +307,7 @@ final class VideoTransitionController: UIViewController {
     private func draggedPageCenterVelocity() -> CGPoint {
         let velocity = pull.releaseVelocity
         guard let dragState, dragState.progress < 1 else { return velocity }
-        let speed = pull.fromEdge ? velocity.x : velocity.y
+        let speed = pull.fromEdge ? (pull.edgeRightToLeft ? -velocity.x : velocity.x) : velocity.y
         let slope = 0.28 / pull.scaleDistance
         let center = CGPoint(x: card.bounds.midX, y: card.bounds.midY)
         return CGPoint(
