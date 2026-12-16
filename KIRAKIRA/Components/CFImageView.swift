@@ -21,7 +21,7 @@ enum CFImageURLBuilder {
 struct CFImageView: View {
     let imageId: String?
     let contentMode: SwiftUI.ContentMode?
-    private static let widths = [240, 480, 720, 1080, 2160]
+    private nonisolated static let widths = [240, 480, 720, 1080, 2160]
 
     init(imageId: String?, contentMode: SwiftUI.ContentMode? = nil) {
         self.imageId = imageId
@@ -40,30 +40,60 @@ struct CFImageView: View {
         return nil
     }
 
-    @Environment(\.displayScale) var displayScale
+    private nonisolated enum RequestedWidth: Equatable, Sendable {
+        case pending
+        case constrained(Int)
+        case original
 
-    var body: some View {
-        GeometryReader { geometry in
-            let pixels = ceil(geometry.size.width * displayScale)
-            let width = Self.widths.first { pixels < CGFloat($0) }
-            let image = KFImage(CFImageURLBuilder.url(for: imageId, pixelWidth: width))
-                .placeholder {
-                    Rectangle()
-                        .fill(Color(.tertiarySystemFill))
-                }
-                .cancelOnDisappear(true)
-                .fade(duration: 0.25)
-
-            if let contentMode {
-                image
-                    .resizable()
-                    .aspectRatio(contentMode: contentMode)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-            } else {
-                image
-                    .resizable(resizingMode: .stretch)
+        var pixelWidth: Int? {
+            switch self {
+            case .constrained(let width): width
+            case .pending, .original: nil
             }
         }
+    }
+
+    @Environment(\.displayScale) var displayScale
+    @State private var requestedWidth: RequestedWidth = .pending
+
+    var body: some View {
+        let scale = displayScale
+        Rectangle()
+            .fill(Color(.tertiarySystemFill))
+            .overlay {
+                if requestedWidth != .pending {
+                    let image = KFImage(CFImageURLBuilder.url(for: imageId, pixelWidth: requestedWidth.pixelWidth))
+                        .placeholder {
+                            Rectangle()
+                                .fill(Color(.tertiarySystemFill))
+                        }
+                        .cancelOnDisappear(true)
+                        .fade(duration: 0.25)
+
+                    if let contentMode {
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: contentMode)
+                    } else {
+                        image
+                            .resizable(resizingMode: .stretch)
+                    }
+                }
+            }
+            .transaction { $0.animation = nil }
+            .clipped()
+            .onGeometryChange(for: RequestedWidth.self) { proxy in
+                let width = proxy.size.width
+                guard width > 0 else { return .pending }
+                let pixels = ceil(width * scale)
+                if let bucket = Self.widths.first(where: { pixels < CGFloat($0) }) {
+                    return .constrained(bucket)
+                }
+                return .original
+            } action: { newWidth in
+                guard newWidth != .pending else { return }
+                requestedWidth = newWidth
+            }
     }
 }
 
