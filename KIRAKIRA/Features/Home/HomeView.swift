@@ -67,26 +67,9 @@ struct HomeView: View {
         }
     }
 
-    private var displayedVideos: [ThumbVideoItem] {
+    private var displayedVideos: [VideoCardItem] {
         guard isSplashFinished, let videos = homeVideoViewModel.state.value else { return [] }
-        return videos.map(\.withoutUploadDate)
-    }
-}
-
-private extension ThumbVideoItem {
-    var withoutUploadDate: ThumbVideoItem {
-        ThumbVideoItem(
-            videoId: videoId,
-            title: title,
-            image: image,
-            uploadDate: nil,
-            watchedCount: watchedCount,
-            uploader: uploader,
-            uploaderNickname: uploaderNickname,
-            uploaderId: uploaderId,
-            duration: duration,
-            description: description
-        )
+        return videos.map { VideoCardItem($0, includeUploadDate: false) }
     }
 }
 

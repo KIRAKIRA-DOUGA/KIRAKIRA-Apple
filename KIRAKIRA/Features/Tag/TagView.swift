@@ -112,7 +112,7 @@ private struct TagContentView: View {
             LoadingView()
                 .frame(maxWidth: .infinity, minHeight: 280)
         case .success(let items), .loading(previous: .some(let items)):
-            VideoListView(videos: items, animationNamespace: animationNamespace, isEmbedded: true)
+            VideoListView(videos: items.map { VideoCardItem($0) }, animationNamespace: animationNamespace, isEmbedded: true)
         case .empty:
             ContentUnavailableView {
                 Label(.tagVideosEmpty, systemImage: "tag")

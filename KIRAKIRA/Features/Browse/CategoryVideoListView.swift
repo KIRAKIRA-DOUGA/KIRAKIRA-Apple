@@ -8,7 +8,7 @@ struct CategoryVideoListView: View {
 
     var body: some View {
         VideoListView(
-            videos: viewModel.state.value ?? [],
+            videos: (viewModel.state.value ?? []).map { VideoCardItem($0) },
             animationNamespace: animationNamespace,
         )
         .opacity(viewModel.state.value != nil ? 1 : 0)

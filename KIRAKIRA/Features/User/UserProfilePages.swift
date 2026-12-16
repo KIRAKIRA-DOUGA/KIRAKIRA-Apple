@@ -300,9 +300,8 @@ private struct TabPageRootView: View {
                     .frame(maxWidth: .infinity, minHeight: 160)
             case .success(let videos), .loading(previous: .some(let videos)):
                 VideoListView(
-                    videos: videos,
+                    videos: videos.map { VideoCardItem($0, includeUploader: false) },
                     animationNamespace: animationNamespace,
-                    uploaderNameOverride: viewModel.profile?.displayName,
                     isEmbedded: true
                 )
             case .empty:

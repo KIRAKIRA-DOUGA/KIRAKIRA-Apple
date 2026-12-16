@@ -247,7 +247,7 @@ private struct SearchContentView: View {
                 stateContainer { ErrorView(errorMessage: message) }
             case .loading(previous: .some), .success:
                 let videos = viewModel.sortedResults
-                VideoListView(videos: videos, animationNamespace: animationNamespace)
+                VideoListView(videos: videos.map { VideoCardItem($0) }, animationNamespace: animationNamespace)
                     .navigationSubtitle(Text(.searchResultCount(count: videos.count)))
             }
         }

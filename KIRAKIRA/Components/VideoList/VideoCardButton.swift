@@ -85,7 +85,7 @@ final class VideoCardSource {
         self.marker = marker
         self.window = window
         self.videoID = videoID
-        radius = style == .row ? 12 : 16
+        radius = style.thumbnailCornerRadius
         // Capture only the visible list card, never the player or the presented screen.
         let rect = marker.convert(marker.bounds, to: window)
         initialSize = rect.size
@@ -119,5 +119,15 @@ final class VideoCardSource {
         guard !visible.isEmpty else { return nil }
         if !matchesSnapshot(marker.bounds) { releaseCard() }
         return marker
+    }
+}
+
+extension ViewStyle {
+    var thumbnailCornerRadius: CGFloat {
+        switch self {
+        case .row: 10
+        case .smallCard: 12
+        case .card: 16
+        }
     }
 }
