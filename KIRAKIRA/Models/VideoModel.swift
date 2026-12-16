@@ -31,11 +31,7 @@ nonisolated struct VideoItem: Codable, Identifiable, Equatable {
         return (videoTagList ?? []).filter { $0.tagId > 0 && seen.insert($0.tagId).inserted }
     }
 
-    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.videoId == rhs.videoId
-    }
-
-    struct UploaderInfoDTO: Codable {
+    struct UploaderInfoDTO: Codable, Equatable {
         let uid: Int
         let username: String
         let userNickname: String?
@@ -48,7 +44,7 @@ nonisolated struct VideoItem: Codable, Identifiable, Equatable {
 
 }
 
-nonisolated struct VideoPartDTO: Codable, Identifiable {
+nonisolated struct VideoPartDTO: Codable, Identifiable, Equatable {
     let id: Int
     let videoPartTitle: String
     let link: String
@@ -81,10 +77,6 @@ nonisolated struct ThumbVideoItem: Codable, Identifiable, Equatable, Sendable {
     let uploaderId: Int?
     let duration: TimeInterval?
     let `description`: String?
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.videoId == rhs.videoId
-    }
 
     var id: Int { videoId }
 }

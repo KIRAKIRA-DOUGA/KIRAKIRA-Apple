@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct UserInfoDTO: Codable {
+nonisolated struct UserInfoDTO: Codable, Equatable {
     let username: String
     let userNickname: String
     let avatar: String?  // path of the avatar image

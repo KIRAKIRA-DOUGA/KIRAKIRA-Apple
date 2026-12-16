@@ -34,10 +34,6 @@ nonisolated struct VideoCommentDTO: Codable, Identifiable, Equatable {
 
     var id: String { _id }
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs._id == rhs._id
-    }
-
     var score: Int {
         upvoteCount - downvoteCount
     }
