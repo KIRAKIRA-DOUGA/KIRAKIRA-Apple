@@ -75,7 +75,6 @@ struct PageList<Item: Identifiable, Header: View, Row: View>: View where Item.ID
                 header()
                 ForEach(items) { item in
                     row(item)
-                        .listRowInsets(.vertical, 0)
                         .onGeometryChange(for: Bool.self) { [listSpace, topInset] geometry in
                             let frame = geometry.frame(in: .named(listSpace))
                             return frame.minY <= topInset && frame.maxY > topInset
@@ -84,9 +83,11 @@ struct PageList<Item: Identifiable, Header: View, Row: View>: View where Item.ID
                                 viewport.record(item.id, in: state)
                             }
                         }
+                        .listRowInsets(.vertical, 0)
                 }
             }
             .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 0)
             .coordinateSpace(name: listSpace)
             .scrollBounceBehavior(.always, axes: .vertical)
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, inset in
