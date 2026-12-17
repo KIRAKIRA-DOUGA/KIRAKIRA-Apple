@@ -51,6 +51,7 @@ struct VideoPlaybackControls: View {
                     }
                 }
             }
+            .presentationDetents([.medium, .large])
         }
     }
 
