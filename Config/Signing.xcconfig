@@ -1,7 +1,5 @@
-// Shared signing settings for all targets.
-// To sign with a different team locally, create Config/Signing.local.xcconfig (git-ignored)
-// containing, for example: DEVELOPMENT_TEAM = ABCDE12345
-
+// Official signing defaults. Override both values in Signing.local.xcconfig for local device builds.
 DEVELOPMENT_TEAM = BK37D9KGU4
+KIRAKIRA_BUNDLE_ID = moe.kirakira
 
 #include? "Signing.local.xcconfig"

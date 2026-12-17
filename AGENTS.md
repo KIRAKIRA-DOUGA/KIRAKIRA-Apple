@@ -36,9 +36,9 @@ KIRAKIRA 的 Apple 平台客户端，用 SwiftUI 编写。本文件只记录从�
 
 工程配置：
 
-- 两个 target 都使用文件系统同步分组，增删、移动、重命名文件不需要改 `project.pbxproj`。只有改构建设置、target 或包依赖时才动它。
+- 两个 target 都使用文件系统同步分组，增删、移动、重命名文件不需要改 `project.xcproj`。只有改构建设置、target 或包依赖时才动它。
 - Info.plist 由 `INFOPLIST_KEY_*` 构建设置生成，再与 `KIRAKIRA/Info.plist` 合并。没有对应构建设置的键才写进后者，如 `CADisableMinimumFrameDurationOnPhone`。
-- 签名来自 `Config/Signing.xcconfig` 里的共享 `DEVELOPMENT_TEAM`（用于 TestFlight）。不在 `project.pbxproj` 里设置团队；本地换团队时，在已被 git 忽略的 `Config/Signing.local.xcconfig` 里覆盖。Xcode 如果把团队写回了工程文件，撤销那处改动。
+- 两个 target 的 Debug 和 Release 都直接引用 `Config/Signing.xcconfig`，避免工程级的团队设置覆盖本地配置。文件里的 `DEVELOPMENT_TEAM` 和 `KIRAKIRA_BUNDLE_ID` 用于 TestFlight。本地换团队时，在已被 Git 忽略的 `Config/Signing.local.xcconfig` 里同时覆盖这两项。Xcode 如果把团队或固定的 bundle ID 写回 `project.xcproj`，撤销那处改动。
 
 ## 构建与验证
 
