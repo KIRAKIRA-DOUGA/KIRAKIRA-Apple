@@ -113,7 +113,8 @@ private struct VideoSceneContent<Content: View>: View {
 final class VideoTransitionController: UIViewController {
     private struct DragState {
         let grab: CGPoint
-        let progress: CGFloat
+        let miniPlayerRadius: CGFloat?
+        var progress: CGFloat
     }
 
     private static let restoreAnimationKey = "restoreSublayerTransform"
@@ -162,6 +163,8 @@ final class VideoTransitionController: UIViewController {
             card.layer.anchorPoint = .zero
             card.frame = view.bounds
             card.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            // The card stays window-sized while its sublayers move under the finger.
+            card.cornerConfiguration = .corners(radius: .containerConcentric(minimum: 0))
             view.addSubview(card)
             cardShadow.frame = card.bounds
             cardShadow.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -239,6 +242,10 @@ final class VideoTransitionController: UIViewController {
         pull.transition = nil
         onDismiss?(videoID)
         onDismiss = nil
+    }
+
+    var fullScreenRadius: CGFloat {
+        card.effectiveRadius(corner: .allCorners)
     }
 
     func cardOrigin(in target: UIView) -> CGPoint {
@@ -327,7 +334,7 @@ final class VideoTransitionController: UIViewController {
                 let centerVelocity = dragged ? draggedPageCenterVelocity() : .zero
                 if miniPlayer.collapse(
                     from: self, pip: pip, pageView: hostView, pageTransform: pageTransform,
-                    cornerRadius: cornerRadius, velocity: pull.releaseVelocity,
+                    cornerRadius: cornerRadius * pageTransform.a, velocity: pull.releaseVelocity,
                     centerVelocity: centerVelocity, dragged: dragged
                 ) {
                     dragState = nil
@@ -363,6 +370,13 @@ final class VideoTransitionController: UIViewController {
         dismiss(animated: true)
     }
 
+    private var miniPlayerRadius: CGFloat? {
+        guard let pip, pip.phase == .inline, pip.canCollapse, let playback = pip.playback,
+            let page = host?.view
+        else { return nil }
+        return miniPlayer?.collapseRadius(for: playback.layer, in: page)
+    }
+
     func move(from grab: CGPoint, by offset: CGPoint, progress: CGFloat) {
         guard !view.bounds.isEmpty else { return }
         if UIAccessibility.isReduceMotionEnabled {
@@ -370,7 +384,10 @@ final class VideoTransitionController: UIViewController {
             return
         }
         let point = view.convert(grab, from: view.window)
-        dragState = DragState(grab: point, progress: progress)
+        if dragState == nil {
+            dragState = DragState(grab: point, miniPlayerRadius: miniPlayerRadius, progress: progress)
+        }
+        dragState?.progress = progress
         // Transform only the rendering, not the safe areas of the SwiftUI host.
         let shrink = progress * 0.28
         let transform = CGAffineTransform(
@@ -379,32 +396,41 @@ final class VideoTransitionController: UIViewController {
         card.layer.removeAnimation(forKey: Self.restoreAnimationKey)
         card.layer.sublayerTransform = CATransform3DMakeAffineTransform(transform)
         let rounding = min(1, progress * 2.5)
-        let radius = 28 * rounding
-        host?.view.layer.cornerRadius = radius
+        let startRadius = fullScreenRadius
+        // The page is scaled, but the floating panel's radius is in window points.
+        let targetRadius = dragState?.miniPlayerRadius.map { $0 / transform.a } ?? 28
+        setPageRadius(startRadius + (targetRadius - startRadius) * rounding)
         cardShadow.isHidden = rounding <= 0
-        cardShadow.layer.cornerRadius = radius
         cardShadow.alpha = rounding
     }
 
+    private func setPageRadius(_ radius: CGFloat) {
+        host?.view.layer.cornerRadius = radius
+        cardShadow.layer.cornerRadius = radius
+    }
+
     func restore(animated: Bool) {
+        let targetRadius = animated && dragState != nil ? fullScreenRadius : 0
         dragState = nil
         if !animated {
             miniPlayer?.cancelExpansion(from: self)
             finishExpansion()
         }
         let reset = {
-            self.host?.view.layer.cornerRadius = 0
-            self.cardShadow.layer.cornerRadius = 0
+            self.setPageRadius(targetRadius)
             self.cardShadow.alpha = 0
             self.card.alpha = 1
+        }
+        let finish = { [weak self] (finished: Bool) in
+            guard let self, finished, self.dragState == nil else { return }
+            // Once the page is back in place, the window clips its corners again.
+            self.setPageRadius(0)
+            self.cardShadow.isHidden = true
         }
         if animated && UIAccessibility.isReduceMotionEnabled {
             card.layer.removeAnimation(forKey: Self.restoreAnimationKey)
             card.layer.sublayerTransform = CATransform3DIdentity
-            UIView.animate(withDuration: 0.15, animations: reset) { [weak self] finished in
-                guard let self, finished, self.dragState == nil else { return }
-                self.cardShadow.isHidden = true
-            }
+            UIView.animate(withDuration: 0.15, animations: reset, completion: finish)
         } else if animated {
             let from = card.layer.presentation()?.sublayerTransform ?? card.layer.sublayerTransform
             card.layer.removeAnimation(forKey: Self.restoreAnimationKey)
@@ -421,11 +447,8 @@ final class VideoTransitionController: UIViewController {
             }
             UIView.animate(
                 springDuration: 0.32, options: [.beginFromCurrentState, .allowUserInteraction],
-                animations: reset
-            ) { [weak self] finished in
-                guard let self, finished, self.dragState == nil else { return }
-                self.cardShadow.isHidden = true
-            }
+                animations: reset, completion: finish
+            )
         } else {
             card.layer.removeAnimation(forKey: Self.restoreAnimationKey)
             card.layer.sublayerTransform = CATransform3DIdentity

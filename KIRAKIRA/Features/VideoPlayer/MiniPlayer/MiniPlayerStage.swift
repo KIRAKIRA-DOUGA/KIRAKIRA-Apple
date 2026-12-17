@@ -124,34 +124,36 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
         }
     }
 
-    private func tabBar(in controller: UIViewController?) -> UITabBar? {
+    private func tabBar(in controller: UIViewController?, window: UIWindow?) -> UITabBar? {
         guard let controller, controller.viewIfLoaded?.window === window else { return nil }
         if let tabs = controller as? UITabBarController { return tabs.tabBar }
         for child in controller.children {
-            if let bar = tabBar(in: child) { return bar }
+            if let bar = tabBar(in: child, window: window) { return bar }
         }
         return nil
     }
 
-    private var availableArea: CGRect {
-        var area = safeAreaLayoutGuide.layoutFrame
+    private func availableArea(in container: UIView, keyboardTop: CGFloat?) -> CGRect {
+        let window = container.window
+        var area = container.safeAreaLayoutGuide.layoutFrame
         var bottom = area.maxY
-        if let bar = tabBar(in: window?.rootViewController), bar.window === window, !bar.isHidden,
+        if let bar = tabBar(in: window?.rootViewController, window: window), bar.window === window, !bar.isHidden,
            !bar.bounds.isEmpty, bar.alpha > 0.01 {
-            let frame = bar.convert(bar.bounds, to: self)
+            let frame = bar.convert(bar.bounds, to: container)
             if frame.minY > area.midY { bottom = min(bottom, frame.minY) }
             else if frame.height < 120 { area.origin.y = max(area.minY, frame.maxY) }
-        } else if traitCollection.horizontalSizeClass == .compact {
+        } else if container.traitCollection.horizontalSizeClass == .compact {
             bottom -= 64
         }
-        if !usableRegion.layoutFrame.isEmpty { bottom = min(bottom, usableRegion.layoutFrame.maxY) }
+        if let keyboardTop { bottom = min(bottom, keyboardTop) }
         area.size.height = max(0, bottom - area.minY)
         return area.insetBy(dx: 10, dy: 12)
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let area = availableArea
+        let region = usableRegion.layoutFrame
+        let area = availableArea(in: self, keyboardTop: region.isEmpty ? nil : region.maxY)
         guard area.width >= 80, area.height >= 64, area != available else { return }
         available = area
         // A rotated window or changed keyboard inset invalidates the finger's
@@ -161,6 +163,26 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
             handleDrag = nil
         }
         if mode == .floating && activeGesture == nil && !panel.isCollapsing { settle() }
+    }
+
+    private func videoGeometry(for layer: AVPlayerLayer, in page: UIView) -> (video: CGRect, host: VideoPlayerUIView)? {
+        guard let host = layer.superlayer?.delegate as? VideoPlayerUIView,
+            host.window === page.window, !host.bounds.isEmpty
+        else { return nil }
+        let video = layer.videoRect
+        let content = video.isEmpty || !video.width.isFinite || !video.height.isFinite ? host.bounds : video
+        let rect = host.convert(content, to: page)
+        guard !rect.isEmpty else { return nil }
+        return (rect, host)
+    }
+
+    func collapseRadius(for layer: AVPlayerLayer, in page: UIView) -> CGFloat? {
+        guard let window = page.window, let geometry = videoGeometry(for: layer, in: page) else { return nil }
+        // The stage isn't attached until release. Measure the same docking area in its window.
+        let keyboard = window.keyboardLayoutGuide.layoutFrame
+        let area = availableArea(in: window, keyboardTop: keyboard.isEmpty ? nil : keyboard.minY)
+        let size = placement.size(in: area, aspect: geometry.video.width / geometry.video.height)
+        return MiniPlayerPlacement.cornerRadius(for: size)
     }
 
     /// Collapse the entire detail page (video plus content below) into the floating
@@ -178,15 +200,11 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
         guard let playback = pip.playback, playback.current, playback.videoID == detail.videoID,
               let window = detail.view.window else { return false }
         if mode == .closing { removePlayer(returningToDetail: false) }
-        guard mode == .idle, let host = playback.layer.superlayer?.delegate as? VideoPlayerUIView,
-              host.window === window, !host.bounds.isEmpty else { return false }
-
-        let video = playback.layer.videoRect
-        let content = video.isEmpty || !video.width.isFinite || !video.height.isFinite ? host.bounds : video
+        guard mode == .idle, let geometry = videoGeometry(for: playback.layer, in: pageView) else { return false }
         let pageBounds = pageView.bounds
-        let videoRectInPage = host.convert(content, to: pageView)
+        let (videoRectInPage, host) = geometry
         let hostRectInPage = host.convert(host.bounds, to: pageView)
-        guard !pageBounds.isEmpty, !videoRectInPage.isEmpty else { return false }
+        guard !pageBounds.isEmpty else { return false }
 
         let reduced = UIAccessibility.isReduceMotionEnabled
         let snapshot = reduced ? nil
@@ -354,8 +372,9 @@ final class MiniPlayerStage: UIView, UIGestureRecognizerDelegate {
         let timing = UISpringTimingParameters(mass: 1, stiffness: 255, damping: 30, initialVelocity: .zero)
         let animator = UIViewPropertyAnimator(duration: 0.44, timingParameters: timing)
         animator.isUserInteractionEnabled = true
+        let radius = detail.fullScreenRadius
         animator.addAnimations { [weak self] in
-            self?.panel.expandToPage(targetPageFrame)
+            self?.panel.expandToPage(targetPageFrame, radius: radius)
         }
         animator.addCompletion { [weak self, weak animator] _ in
             guard let self, let animator, self.motion === animator else { return }

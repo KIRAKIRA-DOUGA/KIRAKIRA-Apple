@@ -172,7 +172,7 @@ final class MiniPlayerPanel: UIView {
         backdrop.transform = CGAffineTransform(scaleX: scale, y: scale)
     }
 
-    func expandToPage(_ frame: CGRect) {
+    func expandToPage(_ frame: CGRect, radius: CGFloat) {
         guard let collapse = pageCollapse else { return }
         let pageScale = frame.width / collapse.pageBounds.width
         let videoScale = collapse.videoRect.width * pageScale / canvas.bounds.width
@@ -180,11 +180,11 @@ final class MiniPlayerPanel: UIView {
         center = CGPoint(x: frame.midX, y: frame.midY)
         bounds.size = frame.size
         content.frame = bounds
-        content.layer.cornerRadius = 0
+        content.layer.cornerRadius = radius
         content.layer.borderWidth = 0
-        layer.cornerRadius = 0
+        layer.cornerRadius = radius
         shadow.frame = bounds
-        shadow.layer.cornerRadius = 0
+        shadow.layer.cornerRadius = radius
         shadow.alpha = 0
         collapse.backdrop.center = CGPoint(x: bounds.midX, y: bounds.midY)
         collapse.backdrop.transform = CGAffineTransform(scaleX: pageScale, y: pageScale)
