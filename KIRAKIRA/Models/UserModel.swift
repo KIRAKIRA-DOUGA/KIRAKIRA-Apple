@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct UserInfoDTO: Codable {
+nonisolated struct UserInfoDTO: Codable, Equatable {
     let username: String
     let userNickname: String
     let avatar: String?  // path of the avatar image
@@ -13,6 +13,11 @@ nonisolated struct AccountProfileDTO: Codable {
     let userBannerImage: String?
     let signature: String?
     let userBirthday: String?
+    var uid: Int?
+    var uuid: String?
+    var email: String?
+    var gender: String?
+    var label: [ProfileLabel]?
 }
 
 nonisolated struct SelfUserInfoRequestDTO: Codable {

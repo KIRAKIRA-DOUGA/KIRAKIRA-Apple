@@ -50,13 +50,15 @@ final class UserRelationship {
     }
 
     func seedUploader(isFollowing: Bool, isSelf: Bool) {
-        guard !hasBeenSeeded, revision == 0, !isLoading else { return }
+        // A hide-only mutation changes the revision but tells us nothing about following.
+        guard !hasBeenSeeded, !isLoading else { return }
         hasBeenSeeded = true
         self.isFollowing = isFollowing
         self.isSelf = isSelf
     }
 
     func setFollowing(_ value: Bool) {
+        hasBeenSeeded = true
         if value != isFollowing, let followerCount {
             self.followerCount = max(0, followerCount + (value ? 1 : -1))
         }

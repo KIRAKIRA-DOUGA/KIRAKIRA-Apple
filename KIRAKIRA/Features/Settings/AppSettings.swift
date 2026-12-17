@@ -7,6 +7,19 @@ public class AppSettings: ObservableObject {
     @AppStorage("globalColorScheme") var globalColorScheme: GlobalColorScheme = .auto
     @AppStorage("tabViewCustomization") var tabViewCustomization = TabViewCustomization()
 
+    @AppStorage("autoplay") var autoplay = false
+    @AppStorage("inAppMiniPlayer") var inAppMiniPlayer = true
+    @AppStorage("automaticPiP") var automaticPiP = true
+    @AppStorage("danmakuVisible") var danmakuVisible = true
+    @AppStorage("danmakuOpacity") var danmakuOpacity = 1.0
+    @AppStorage("danmakuScale") var danmakuScale = 1.0
+    @AppStorage("danmakuSpeed") var danmakuSpeed = 1.0
+    @AppStorage("danmakuRegion") var danmakuRegion = 100
+    @AppStorage("danmakuRTL") var danmakuRTL = true
+    @AppStorage("danmakuLTR") var danmakuLTR = true
+    @AppStorage("danmakuTop") var danmakuTop = true
+    @AppStorage("danmakuBottom") var danmakuBottom = true
+
     public static let shared = AppSettings()
 }
 

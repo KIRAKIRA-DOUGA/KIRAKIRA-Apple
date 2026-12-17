@@ -8,8 +8,14 @@ struct MainView: View {
     @Namespace private var animationNamespace
 
     @State private var mainTabSelection: MainTab = .home
+    @State private var pip = PictureInPictureCoordinator()
+    @Environment(\.scenePhase) private var scenePhase
+    @AppSetting(\.automaticPiP) private var automaticPiP
+    @AppSetting(\.inAppMiniPlayer) private var allowMini
     @State private var presentedVideo: VideoPresentation?
     @State private var isShowingSettings = false
+    @State private var settingsEditing = false
+    @State private var settingsSaving = false
     @State private var isShowingLogin = false
 
     private var isRegularWidth: Bool {
@@ -107,33 +113,39 @@ struct MainView: View {
             }
         }
         .tabViewSidebarBottomBar {
-            Button {
-                if authManager.isAuthenticated {
-                    isShowingSettings = true
-                } else {
-                    isShowingLogin = true
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    UserAvatarView(imageId: authManager.currentAccount?.avatar)
-                        .frame(width: 30, height: 30)
-
-                    if let account = authManager.currentAccount {
-                        Text(verbatim: account.displayName)
-                            .fontWeight(.medium)
-                            .lineLimit(1)
-                    } else {
-                        Text(.logIn)
-                            .fontWeight(.medium)
-                            .lineLimit(1)
-                    }
-
-                    Spacer()
-
+            HStack {
+                Button {
                     if authManager.isAuthenticated {
-                        Image(systemName: "gear")
-                            .foregroundStyle(.secondary)
+                        isShowingSettings = true
+                    } else {
+                        isShowingLogin = true
                     }
+                } label: {
+                    HStack(spacing: 12) {
+                        UserAvatarView(imageId: authManager.currentAccount?.avatar)
+                            .frame(width: 30, height: 30)
+
+                        if let account = authManager.currentAccount {
+                            Text(verbatim: account.displayName)
+                                .fontWeight(.medium)
+                                .lineLimit(1)
+                        } else {
+                            Text(.logIn)
+                                .fontWeight(.medium)
+                                .lineLimit(1)
+                        }
+
+                        Spacer()
+
+                        if authManager.isAuthenticated {
+                            Image(systemName: "gear")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                if !authManager.isAuthenticated {
+                    Button(.settings, systemImage: "gear") { isShowingSettings = true }
+                        .labelStyle(.iconOnly).frame(width: 44, height: 44)
                 }
             }
             .padding()
@@ -149,41 +161,68 @@ struct MainView: View {
             reconcileTabSelection(for: newSizeClass)
         }
         .environment(
-            \.openVideo,
-            OpenVideoAction(id: animationNamespace) { presentation in
-                presentedVideo = presentation
-            }
-        )
-        .environment(
             \.presentLogin,
             PresentLoginAction(id: animationNamespace) {
                 isShowingLogin = true
             }
         )
+        .onChange(of: authManager.session.snapshot.id) {
+            if pip.playback?.current == false { pip.close() }
+        }
+        .onChange(of: [allowMini, automaticPiP], initial: true) {
+            pip.configure(inApp: allowMini, automatic: automaticPiP)
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .background { pip.backgrounded() }
+            if scenePhase == .inactive { pip.playback?.history.flush() }
+        }
+        .onChange(of: pip.restoreVideoID) { restoreVideoIfNeeded() }
+        .overlay {
+            VideoTransitionContainer(presentation: presentedVideo, pip: pip, namespace: animationNamespace) { id in
+                guard presentedVideo?.videoId == id else { return }
+                presentedVideo = nil
+                if !pip.detached { pip.close() }
+                restoreVideoIfNeeded()
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(pip.location == .mini)
+        }
         .environment(
             \.selectTab,
             SelectTabAction(id: animationNamespace) { tab in
                 mainTabSelection = tab
             }
         )
-        .fullScreenCover(item: $presentedVideo) { presentation in
-            VideoDetailView(
-                videoId: presentation.videoId,
-                animationNamespace: animationNamespace
-            )
-            .navigationTransition(
-                .zoom(sourceID: presentation.transitionSource, in: animationNamespace)
-            )
-            .interactiveDismissDisabled()
-        }
-        .sheet(isPresented: $isShowingSettings) {
-            SettingsView()
-        }
-        .sheet(isPresented: $isShowingLogin) {
-            AuthView()
+        .environment(
+            \.openVideo,
+            OpenVideoAction(id: animationNamespace) { presentation in
+                if pip.playback?.videoID != presentation.videoId { pip.close() }
+                presentedVideo = presentation
+            }
+        )
+        .settingsSheet(
+            isPresented: $isShowingSettings, services: services,
+            onEditing: { settingsEditing = $0 }, onSaving: { settingsSaving = $0 },
+            onDismiss: restoreVideoIfNeeded
+        )
+        .sheet(isPresented: $isShowingLogin) { [services] in
+            AuthView().environment(services)
         }
         .task {
             await authManager.refreshAccountProfiles()
+        }
+    }
+
+    private func restoreVideoIfNeeded() {
+        guard let id = pip.restoreVideoID, pip.playback?.current == true,
+            presentedVideo == nil else { return }
+        if isShowingLogin || (isShowingSettings && (settingsEditing || settingsSaving)) {
+            // Restoring video must not discard edits or interrupt a protected operation.
+            pip.cancelRestore()
+        } else if isShowingSettings {
+            isShowingSettings = false
+        } else {
+            presentedVideo = VideoPresentation(videoId: id)
         }
     }
 

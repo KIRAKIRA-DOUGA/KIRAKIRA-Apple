@@ -95,9 +95,7 @@ struct MyView: View {
                     }
                 }
             }
-            .sheet(isPresented: $isShowingSettings) {
-                SettingsView()
-            }
+            .settingsSheet(isPresented: $isShowingSettings, services: services)
         }
     }
 }

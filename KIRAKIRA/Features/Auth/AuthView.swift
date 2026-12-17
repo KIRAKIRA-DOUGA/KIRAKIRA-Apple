@@ -11,10 +11,19 @@ private final class AuthFlowState {
 
 struct AuthView: View {
     @Environment(\.dismiss) private var dismiss
+    private let onClose: (() -> Void)?
+    private var close: () -> Void { onClose ?? { dismiss() } }
     @Environment(AppServices.self) private var services
     private var authManager: AuthManager { services.auth }
-    @State private var flow = AuthFlowState()
+    @State private var flow: AuthFlowState
     @State private var path = NavigationPath()
+
+    init(email: String = "", onClose: (() -> Void)? = nil) {
+        self.onClose = onClose
+        let initial = AuthFlowState()
+        initial.emailAddress = email
+        flow = initial
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -22,7 +31,7 @@ struct AuthView: View {
                 WizardSection {
                     TextField(.emailAddress, text: $flow.emailAddress)
                         .textContentType(.emailAddress)
-                        .disableAutocorrection(true)
+                        .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .keyboardType(.emailAddress)
 
@@ -47,15 +56,15 @@ struct AuthView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(.close, systemImage: "xmark", role: .close, action: { dismiss() })
+                    Button(.close, systemImage: "xmark", role: .close, action: close)
                 }
             }
             .navigationDestination(for: AuthPath.self) { route in
                 switch route {
                 case .loginEmailVerification:
-                    LoginEmailVerificationView(flow: flow, dismissSheet: dismiss)
+                    LoginEmailVerificationView(flow: flow, onClose: close)
                 case .loginAuthenticatorVerification:
-                    LoginAuthenticatorVerificationView(flow: flow, dismissSheet: dismiss)
+                    LoginAuthenticatorVerificationView(flow: flow, onClose: close)
                 case .registerName:
                     RegisterNameView(path: $path, flow: flow)
                 case .registerCredentials:
@@ -65,7 +74,7 @@ struct AuthView: View {
                 case .registerVerifyEmail:
                     RegisterVerifyEmailView(path: $path, flow: flow)
                 case .registerSuccess:
-                    RegisterSuccessView(dismissSheet: dismiss)
+                    RegisterSuccessView(onClose: close)
                 }
             }
         }
@@ -79,7 +88,7 @@ struct AuthView: View {
             guard let method = await authManager.checkLoginMethod(email: email) else { return }
             switch method {
             case .none:
-                if await authManager.login(email: email, password: flow.password) { dismiss() }
+                if await authManager.login(email: email, password: flow.password) { close() }
             case .email:
                 if await authManager.sendVerificationCode(email: email, purpose: .login) {
                     path.append(AuthPath.loginEmailVerification)
@@ -93,7 +102,7 @@ struct AuthView: View {
 
 private struct LoginEmailVerificationView: View {
     @Bindable var flow: AuthFlowState
-    let dismissSheet: DismissAction
+    let onClose: () -> Void
     @Environment(AppServices.self) private var services
     private var authManager: AuthManager { services.auth }
     @State private var verificationCode = ""
@@ -117,7 +126,7 @@ private struct LoginEmailVerificationView: View {
                         password: flow.password,
                         verificationCode: verificationCode
                     ) {
-                        dismissSheet()
+                        onClose()
                     }
                 }
             } label: {
@@ -138,7 +147,7 @@ private struct LoginEmailVerificationView: View {
 
 private struct LoginAuthenticatorVerificationView: View {
     @Bindable var flow: AuthFlowState
-    let dismissSheet: DismissAction
+    let onClose: () -> Void
     @Environment(AppServices.self) private var services
     private var authManager: AuthManager { services.auth }
     @State private var verificationCode = ""
@@ -150,9 +159,12 @@ private struct LoginAuthenticatorVerificationView: View {
         ) {
             WizardSection {
                 TextField(.verificationCode, text: $verificationCode)
-                    .keyboardType(.numberPad)
+                    .keyboardType(.asciiCapable)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
                     .textContentType(.oneTimeCode)
             }
+            Text(.securityRecoveryWarning).font(.footnote).foregroundStyle(.secondary)
             AuthErrorMessage(message: authManager.errorMessage)
         } footer: {
             Button {
@@ -162,13 +174,13 @@ private struct LoginAuthenticatorVerificationView: View {
                         password: flow.password,
                         clientOtp: verificationCode
                     ) {
-                        dismissSheet()
+                        onClose()
                     }
                 }
             } label: {
                 if authManager.isLoading { ButtonProgressView() } else { Text(.logIn) }
             }
-            .disabled(verificationCode.isEmpty || authManager.isLoading)
+            .disabled(![6, 24].contains(verificationCode.count) || authManager.isLoading)
         }
     }
 }
@@ -188,7 +200,7 @@ private struct RegisterNameView: View {
                 LabeledContent {
                     TextField(.settingsProfileUsername, text: $flow.username)
                         .textInputAutocapitalization(.never)
-                        .disableAutocorrection(true)
+                        .autocorrectionDisabled()
                 } label: {
                     Text(verbatim: "@")
                 }
@@ -227,7 +239,7 @@ private struct RegisterCredentialsView: View {
             WizardSection {
                 TextField(.emailAddress, text: $flow.emailAddress)
                     .textContentType(.emailAddress)
-                    .disableAutocorrection(true)
+                    .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .keyboardType(.emailAddress)
 
@@ -262,7 +274,7 @@ private struct RegisterVerifyInvitationCodeView: View {
             WizardSection {
                 TextField(.invitationCode, text: $flow.invitationCode)
                     .textInputAutocapitalization(.characters)
-                    .disableAutocorrection(true)
+                    .autocorrectionDisabled()
             }
             AuthErrorMessage(message: authManager.errorMessage)
         } footer: {
@@ -333,7 +345,7 @@ private struct RegisterVerifyEmailView: View {
 }
 
 private struct RegisterSuccessView: View {
-    let dismissSheet: DismissAction
+    let onClose: () -> Void
 
     var body: some View {
         WizardForm(
@@ -342,7 +354,7 @@ private struct RegisterSuccessView: View {
         ) {
             EmptyView()
         } footer: {
-            Button(action: { dismissSheet() }) {
+            Button(action: onClose) {
                 Text(.actionDone)
             }
         }

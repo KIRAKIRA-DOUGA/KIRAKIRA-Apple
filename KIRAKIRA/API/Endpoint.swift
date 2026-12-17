@@ -223,3 +223,88 @@ extension Endpoint where Response == UpdateBrowsingHistoryResponseDTO {
         .post("/history/merge", body: body)
     }
 }
+
+// MARK: - Search & Tags
+
+extension Endpoint where Response == KeywordVideoSearchResponseDTO {
+    static func searchVideos(keyword: String) -> Self {
+        .get("/video/search", query: ["keyword": keyword])
+    }
+}
+
+extension Endpoint where Response == TagVideoSearchResponseDTO {
+    static func searchVideosByTags(_ body: SearchVideosByTagsRequestDTO) -> Self {
+        .post("/video/search/tag", body: body)
+    }
+}
+
+extension Endpoint where Response == VideoTagSearchResponseDTO {
+    static func searchVideoTags(query: String) -> Self {
+        .get("/video/tag/search", query: ["tagName": query])
+    }
+
+    static func getVideoTag(id: Int) -> Self {
+        .post("/video/tag/get", body: SearchVideosByTagsRequestDTO(tagId: [id]))
+    }
+}
+
+// MARK: - Privacy & Invitations
+
+extension Endpoint where Response == PrivacySettingsResponseDTO {
+    static var getPrivacySettings: Self {
+        .post("/user/settings", body: [String: String]())
+    }
+
+    static func updatePrivacySettings(_ body: PrivacySettingsUpdateDTO) -> Self {
+        .post("/user/settings/update", body: body)
+    }
+}
+
+extension Endpoint where Response == InvitationListResponseDTO {
+    static var getMyInvitationCode: Self {
+        .get("/user/myInvitationCode")
+    }
+}
+
+extension Endpoint where Response == InvitationCreationResponseDTO {
+    static var createInvitationCode: Self {
+        .post("/user/createInvitationCode", body: [String: String]())
+    }
+}
+
+// MARK: - Blocking Rules
+
+extension Endpoint where Response == BlockingListResponseDTO {
+    static func getBlockingRules(category: BlockingRuleCategory, page: Int, pageSize: Int) -> Self {
+        .get(
+            "/block/list",
+            query: ["type": category.rawValue, "page": String(page), "pageSize": String(pageSize)]
+        )
+    }
+}
+
+extension Endpoint where Response == BlockingMutationResponseDTO {
+    static func addBlockingRule(category: BlockingRuleCategory, body: BlockingChangeRequestDTO) -> Self {
+        .post("/block/\(category.blockingPathComponent)", body: body)
+    }
+
+    static func removeBlockingRule(category: BlockingRuleCategory, body: BlockingChangeRequestDTO) -> Self {
+        .delete("/block/delete/\(category.blockingPathComponent)", body: body)
+    }
+}
+
+extension Endpoint where Response == BlockingUserResponseDTO {
+    static func getBlockingUserInfo(uid: Int) -> Self {
+        .get("/user/info", query: ["uid": String(uid)])
+    }
+}
+
+private extension BlockingRuleCategory {
+    var blockingPathComponent: String {
+        switch self {
+        case .block: "user"
+        case .hide: "hideuser"
+        case .tag, .keyword, .regex: rawValue
+        }
+    }
+}

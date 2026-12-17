@@ -16,8 +16,8 @@ struct OpenVideoAction: Equatable {
         handler(presentation)
     }
 
-    func callAsFunction(videoId: Int, transitionSource: AnimationTransitionSource = .none) {
-        handler(VideoPresentation(videoId: videoId, transitionSource: transitionSource))
+    func callAsFunction(videoId: Int) {
+        handler(VideoPresentation(videoId: videoId))
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {

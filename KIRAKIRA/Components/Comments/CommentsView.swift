@@ -4,19 +4,29 @@ struct CommentsView<Header: View>: View {
     @Environment(AppServices.self) private var services
     let videoId: Int
     let commentViewModel: CommentViewModel
+    @Binding var sendContent: String
+    let scrollState: PageScrollState<String>
+    let isActive: Bool
+    let onOpenUser: (Int) -> Void
     private let header: Header
 
     init(
         videoId: Int,
         commentViewModel: CommentViewModel,
+        sendContent: Binding<String>,
+        scrollState: PageScrollState<String>,
+        isActive: Bool,
+        onOpenUser: @escaping (Int) -> Void = { _ in },
         @ViewBuilder header: () -> Header = { EmptyView() }
     ) {
         self.videoId = videoId
         self.commentViewModel = commentViewModel
+        self._sendContent = sendContent
+        self.scrollState = scrollState
+        self.isActive = isActive
+        self.onOpenUser = onOpenUser
         self.header = header()
     }
-
-    @State private var sendContent: String = ""
 
     private func sendComment() {
         sendContent = ""
@@ -28,6 +38,8 @@ struct CommentsView<Header: View>: View {
                 switch commentViewModel.state {
                 case .idle, .loading(previous: nil):
                     LoadingView()
+                case .empty:
+                    ContentUnavailableView(.videoCommentsEmpty, systemImage: "bubble")
                 case .error(let msg):
                     ErrorView(errorMessage: msg)
                 default:
@@ -44,7 +56,8 @@ struct CommentsView<Header: View>: View {
                     text: $sendContent,
                     prompt: .comment,
                     onSend: { sendComment() },
-                    showAddButton: true
+                    showAddButton: true,
+                    isActive: isActive
                 )
             }
             .ignoresSafeArea(.container, edges: .bottom)
@@ -52,34 +65,28 @@ struct CommentsView<Header: View>: View {
     }
 
     private var scrollContent: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                header
-                commentRows
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .scrollBounceBehavior(.always)
-    }
-
-    private var commentRows: some View {
-        ForEach(commentViewModel.state.value ?? []) { comment in
-            VStack(spacing: 0) {
-                CommentItemView(comment: comment)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
-                    .padding(.vertical, 12)
-                Divider()
-                    .padding(.leading)
-            }
+        PageList(
+            items: commentViewModel.state.value ?? [], state: scrollState,
+            revision: commentViewModel.contentRevision, isActive: isActive
+        ) {
+            header
+        } row: { comment in
+            CommentItemView(comment: comment, onOpenUser: onOpenUser)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
         }
     }
 }
 
 #Preview(traits: .commonPreviewTrait) {
     @Previewable @State var commentViewModel = CommentViewModel()
+    @Previewable @State var draft = ""
+    @Previewable @State var scrollState = PageScrollState<String>()
     NavigationStack {
-        CommentsView(videoId: 1, commentViewModel: commentViewModel)
+        CommentsView(
+            videoId: 1, commentViewModel: commentViewModel, sendContent: $draft,
+            scrollState: scrollState, isActive: true
+        )
     }
 
 }

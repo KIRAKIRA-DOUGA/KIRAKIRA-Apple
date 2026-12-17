@@ -1,70 +1,96 @@
 import SwiftUI
 
 struct SettingsDanmakuView: View {
-    @State var danmakuSize = 17.0
-    @State var danmakuOpacity = 1.0
-    @State var danmakuSpeed = 3.0
+    var title: LocalizedStringResource = .settingsDanmaku
+    @AppSetting(\.danmakuVisible) private var visible
+    @AppSetting(\.danmakuScale) private var scale
+    @AppSetting(\.danmakuOpacity) private var opacity
+    @AppSetting(\.danmakuSpeed) private var speed
+    @AppSetting(\.danmakuRegion) private var region
+    @AppSetting(\.danmakuRTL) private var rtl
+    @AppSetting(\.danmakuLTR) private var ltr
+    @AppSetting(\.danmakuTop) private var top
+    @AppSetting(\.danmakuBottom) private var bottom
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        List {
-            ZStack(alignment: .top) {
+        Form {
+            Section {
+                preview
+                    .listRowInsets(.all, 0)
+                    .listRowSeparator(.hidden, edges: .bottom)
+
+                Toggle(isOn: $visible) {
+                    Label(.danmakuVisible, systemImage: "text.bubble")
+                }
+            }
+            .tint(.accent)
+            Section {
+                slider(
+                    .settingsDanmakuOpacity, systemImage: "circle.lefthalf.filled", value: $opacity,
+                    range: 0.1...1, step: 0.05, label: opacity.formatted(.percent))
+                slider(
+                    .settingsDanmakuSize, systemImage: "textformat.size", value: $scale,
+                    range: 0.5...2, step: 0.05, label: scale.formatted(.percent))
+                slider(
+                    .danmakuRegion, systemImage: "rectangle.dashed",
+                    value: Binding(get: { Double(region) }, set: { region = Int($0.rounded()) }),
+                    range: 25...100, step: 25, label: (Double(region) / 100).formatted(.percent))
+                slider(
+                    .settingsDanmakuSpeed, systemImage: "speedometer", value: $speed, range: 0.5...2, step: 0.1,
+                    label: speed.formatted(.number.precision(.fractionLength(1))) + "×")
+            }
+            .disabled(!visible)
+            Section(.danmakuModes) {
+                Toggle(isOn: $rtl) { Label(.danmakuScroll, systemImage: "arrow.left") }
+                Toggle(isOn: $top) { Label(.danmakuTop, systemImage: "arrow.up.to.line") }
+                Toggle(isOn: $bottom) { Label(.danmakuBottom, systemImage: "arrow.down.to.line") }
+                Toggle(isOn: $ltr) { Label(.danmakuReverse, systemImage: "arrow.right") }
+            }
+            .tint(.accent)
+            .disabled(!visible)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle(title)
+    }
+
+    private var preview: some View {
+        Color.clear
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .overlay {
                 Image("SampleLandscape")
                     .resizable()
-                    .aspectRatio(16 / 9, contentMode: .fill)
-                Text(.settingsDanmakuSample)
-                    .font(.system(size: danmakuSize, weight: .semibold))
-                    .opacity(danmakuOpacity)
-                    .shadow(color: .black, radius: 1)
-                    .foregroundStyle(.white)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-            .listRowBackground(Color.clear)
+                    .scaledToFill()
 
-            Section(header: Text(.settingsDanmakuSize)) {
-                HStack {
-                    Image(systemName: "textformat.size")
-                        .frame(width: 36)
-                        .foregroundStyle(.secondary)
-                    Slider(value: $danmakuSize, in: 9...25, step: 1)
-                    Text(Int(danmakuSize), format: .number)
-                        .frame(minWidth: 36)
-                        .monospacedDigit()
-                        .contentTransition(.numericText(value: danmakuSize))
-                        .foregroundStyle(.secondary)
-                }
+                DanmakuOverlay(items: Self.samples, source: .preview(reduceMotion: reduceMotion))
             }
+            .clipped()
+            .accessibilityHidden(true)
+    }
 
-            Section(header: Text(.settingsDanmakuOpacity)) {
-                HStack {
-                    Image(systemName: "circle.lefthalf.filled")
-                        .frame(width: 36)
-                        .foregroundStyle(.secondary)
-                    Slider(value: $danmakuOpacity, in: 0.1...1, step: 0.01)
-                    Text(danmakuOpacity, format: .percent)
-                        .frame(minWidth: 36)
-                        .monospacedDigit()
-                        .contentTransition(.numericText(value: danmakuOpacity))
-                        .foregroundStyle(.secondary)
-                }
+    private func slider(
+        _ title: LocalizedStringResource, systemImage: String, value: Binding<Double>,
+        range: ClosedRange<Double>, step: Double, label: String
+    ) -> some View {
+        VStack {
+            LabeledContent {
+                Text(verbatim: label).monospacedDigit()
+            } label: {
+                Label(title, systemImage: systemImage)
             }
+            .accessibilityHidden(true)
+            Slider(value: value, in: range, step: step) { Text(title) }.accessibilityValue(label)
+        }
+    }
 
-            Section(header: Text(.settingsDanmakuSpeed)) {
-                Slider(value: $danmakuSpeed, in: 1...5, step: 1) {
-
-                } minimumValueLabel: {
-                    Image(systemName: "tortoise.fill")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 36)
-                } maximumValueLabel: {
-                    Image(systemName: "hare.fill")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 36)
-                }
-            }
-        }.navigationTitle(.settingsDanmaku)
+    private static var samples: [DanmakuDTO] {
+        [DanmakuPosition.rtl, .bottom, .top, .ltr].map {
+            DanmakuDTO(
+                _id: $0.rawValue, text: String(localized: .settingsDanmakuSample), color: "#FFFFFF",
+                fontSize: .medium, mode: $0, time: 0, enableRainbow: false)
+        }
     }
 }
 
-#Preview {
-    SettingsDanmakuView()
-}
+#Preview { SettingsDanmakuView() }

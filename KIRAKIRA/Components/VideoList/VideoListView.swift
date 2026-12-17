@@ -1,22 +1,25 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Set by the video player, whose content replaces the current video rather than zooming from a list.
+    @Entry var isInsideVideoPlayer = false
+}
+
 struct VideoListView: View {
-    @Environment(\.openVideo) private var openVideo
     @AppSetting(\.videoDisplayStyle) private var videoDisplayStyle
-    let videos: [ThumbVideoItem]
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let videos: [VideoCardItem]
     let animationNamespace: Namespace.ID
-    let uploaderNameOverride: String?
     let isEmbedded: Bool
 
     init(
-        videos: [ThumbVideoItem],
+        videos: [VideoCardItem],
         animationNamespace: Namespace.ID,
-        uploaderNameOverride: String? = nil,
         isEmbedded: Bool = false
     ) {
         self.videos = videos
         self.animationNamespace = animationNamespace
-        self.uploaderNameOverride = uploaderNameOverride
         self.isEmbedded = isEmbedded
     }
 
@@ -40,9 +43,7 @@ struct VideoListView: View {
         case .row:
             LazyVStack(spacing: 0) {
                 ForEach(videos) { video in
-                    Button {
-                        play(video)
-                    } label: {
+                    VideoCardButton(videoID: video.videoId, imageID: video.image, style: videoDisplayStyle) {
                         videoContent(for: video, style: .row)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
@@ -53,7 +54,7 @@ struct VideoListView: View {
 
                     if video.id != videos.last?.id {
                         Divider()
-                            .padding(.leading, 152)
+                            .padding(.leading, 16 + VideoRowLayout<EmptyView, EmptyView>.separatorLeadingInset)
                     }
                 }
             }
@@ -61,32 +62,28 @@ struct VideoListView: View {
             LazyVGrid(
                 columns: gridColumns,
                 alignment: .leading,
-                spacing: 16
+                spacing: 20
             ) {
                 ForEach(videos) { video in
-                    Button {
-                        play(video)
-                    } label: {
+                    VideoCardButton(videoID: video.videoId, imageID: video.image, style: videoDisplayStyle) {
                         videoContent(for: video, style: videoDisplayStyle)
                             .frame(alignment: .top)
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal)
-            .padding(.bottom)
+            .padding(.horizontal, gridHorizontalPadding)
+            .padding(.bottom, 16)
         }
     }
 
     private var rowList: some View {
         List {
             ForEach(videos) { video in
-                Button {
-                    play(video)
-                } label: {
+                VideoCardButton(videoID: video.videoId, imageID: video.image, style: videoDisplayStyle) {
                     videoContent(for: video, style: .row)
                         .alignmentGuide(.listRowSeparatorLeading) { _ in
-                            128 + 8  // Image width + spacing
+                            VideoRowLayout<EmptyView, EmptyView>.separatorLeadingInset
                         }
                         .navigationLinkIndicatorVisibility(.hidden)
                 }
@@ -100,45 +97,50 @@ struct VideoListView: View {
             LazyVGrid(
                 columns: gridColumns,
                 alignment: .leading,
-                spacing: 16
+                spacing: 20
             ) {
                 ForEach(videos) { video in
-                    Button {
-                        play(video)
-                    } label: {
+                    VideoCardButton(videoID: video.videoId, imageID: video.image, style: videoDisplayStyle) {
                         videoContent(for: video, style: videoDisplayStyle)
                             .frame(alignment: .top)
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding()
+            .padding(.horizontal, gridHorizontalPadding)
+            .padding(.vertical, 16)
         }
+    }
+
+    private var gridHorizontalPadding: CGFloat {
+        if videoDisplayStyle == .smallCard && horizontalSizeClass != .regular && !dynamicTypeSize.isAccessibilitySize {
+            return 12
+        }
+        return 16
     }
 
     private var gridColumns: [GridItem] {
         switch videoDisplayStyle {
         case .card:
-            return [GridItem(.adaptive(minimum: 240, maximum: 480))]
+            return [GridItem(.adaptive(minimum: 240, maximum: 480), spacing: 16)]
         case .smallCard:
-            return [GridItem(.adaptive(minimum: 120, maximum: 240))]
+            if dynamicTypeSize.isAccessibilitySize {
+                return [GridItem(.flexible())]
+            } else if horizontalSizeClass == .regular {
+                return [GridItem(.adaptive(minimum: 180, maximum: 260), spacing: 16)]
+            } else {
+                return Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
+            }
         case .row:
             return []
         }
     }
 
     @ViewBuilder
-    private func videoContent(for video: ThumbVideoItem, style: ViewStyle) -> some View {
-        let content = VideoListItemView(
+    private func videoContent(for video: VideoCardItem, style: ViewStyle) -> some View {
+        VideoListItemView(
             video: video,
-            style: style,
-            uploaderNameOverride: uploaderNameOverride
+            style: style
         )
-        content
-            .matchedTransitionSource(id: AnimationTransitionSource.video(video.videoId), in: animationNamespace)
-    }
-
-    private func play(_ video: ThumbVideoItem) {
-        openVideo(videoId: video.videoId, transitionSource: .video(video.videoId))
     }
 }

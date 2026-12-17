@@ -9,15 +9,25 @@ import SwiftUI
 
 @main
 struct KIRAKIRAApp: App {
-    @State private var services = AppServices(
-        apiService: APIService(),
-        credentialStore: KeychainCredentialStore()
-    )
+    @State private var services: AppServices? = Self.isRunningUnitTests
+        ? nil
+        : AppServices(
+            apiService: APIService(),
+            credentialStore: KeychainCredentialStore()
+        )
+
+    private static var isRunningUnitTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
 
     var body: some Scene {
         WindowGroup {
-            SceneRootView()
-                .environment(services)
+            if let services {
+                SceneRootView()
+                    .environment(services)
+            } else {
+                Color.clear
+            }
         }
     }
 }

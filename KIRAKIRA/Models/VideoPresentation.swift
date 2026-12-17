@@ -1,11 +1,7 @@
-struct VideoPresentation: Identifiable, Hashable {
+struct VideoPresentation: Identifiable {
     let videoId: Int
-    let transitionSource: AnimationTransitionSource
+    var source: VideoCardSource?
+    var posterImageID: String?
 
     var id: Int { videoId }
-
-    init(videoId: Int, transitionSource: AnimationTransitionSource = .none) {
-        self.videoId = videoId
-        self.transitionSource = transitionSource
-    }
 }

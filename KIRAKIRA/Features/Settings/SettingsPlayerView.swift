@@ -1,22 +1,34 @@
+import AVKit
 import SwiftUI
 
 struct SettingsPlayerView: View {
-    @State var isPipOnExit = false
-    @State var isAutoPlay = false
+    var title: LocalizedStringResource = .settingsPlaying
+    @AppSetting(\.autoplay) private var autoplay
+    @AppSetting(\.inAppMiniPlayer) private var mini
+    @AppSetting(\.automaticPiP) private var pip
 
     var body: some View {
         List {
-            Toggle(isOn: $isAutoPlay) {
-                Label(.settingsPlayingAutoPlay, systemImage: "autostartstop")
+            Section {
+                Toggle(isOn: $autoplay) {
+                    Label(.settingsPlayingAutoPlay, systemImage: "autostartstop")
+                }
             }
-            Toggle(isOn: $isPipOnExit) {
-                Label(.settingsPlayingAutoPip, systemImage: "pip")
+            Section {
+                Toggle(isOn: $mini) { Label(.playbackMini, systemImage: "pip.enter") }
+                if AVPictureInPictureController.isPictureInPictureSupported() {
+                    Toggle(isOn: $pip) { Label(.settingsPlayingAutoPip, systemImage: "pip") }
+                }
+            } header: {
+                Text(.playbackPip)
             }
         }
-        .navigationTitle(.settingsPlaying)
+        .tint(.accent)
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle(title)
     }
 }
 
-#Preview {
-    SettingsPlayerView()
-}
+#Preview { SettingsPlayerView() }

@@ -2,7 +2,8 @@ import Foundation
 import os
 
 nonisolated struct GetVideoByKvidResponseDTO: Codable, Equatable {
-    let video: VideoItem
+    let success: Bool
+    let video: VideoItem?
     let isBlocked: Bool
     let isBlockedByOther: Bool
     let isHidden: Bool
@@ -21,14 +22,16 @@ nonisolated struct VideoItem: Codable, Identifiable, Equatable {
     let `description`: String
     let videoCategory: String
     let copyright: String
+    let videoTagList: [VideoTag]?
 
     var id: Int { videoId }
 
-    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.videoId == rhs.videoId
+    var tags: [VideoTag] {
+        var seen = Set<Int>()
+        return (videoTagList ?? []).filter { $0.tagId > 0 && seen.insert($0.tagId).inserted }
     }
 
-    struct UploaderInfoDTO: Codable {
+    struct UploaderInfoDTO: Codable, Equatable {
         let uid: Int
         let username: String
         let userNickname: String?
@@ -41,17 +44,18 @@ nonisolated struct VideoItem: Codable, Identifiable, Equatable {
 
 }
 
-nonisolated struct VideoPartDTO: Codable, Identifiable {
+nonisolated struct VideoPartDTO: Codable, Identifiable, Equatable {
     let id: Int
     let videoPartTitle: String
     let link: String
 
-    var mpdURL: URL {
-        return URL(string: link)!
-    }
+    var mpdURL: URL? { URL(string: link) }
 
-    var m3u8URL: URL {
-        return URL(string: link.replacingOccurrences(of: ".mpd", with: ".m3u8"))!
+    var m3u8URL: URL? {
+        guard let url = URL(string: link.replacingOccurrences(of: ".mpd", with: ".m3u8")),
+            url.scheme != nil, url.isFileURL || url.host()?.isEmpty == false
+        else { return nil }
+        return url
     }
 }
 
@@ -62,7 +66,7 @@ nonisolated struct ThumbVideoResponseDTO: Codable {
     let videos: [ThumbVideoItem]
 }
 
-nonisolated struct ThumbVideoItem: Codable, Identifiable, Equatable {
+nonisolated struct ThumbVideoItem: Codable, Identifiable, Equatable, Sendable {
     let videoId: Int
     let title: String
     let image: String?  // path of the thumbnail image
@@ -73,10 +77,6 @@ nonisolated struct ThumbVideoItem: Codable, Identifiable, Equatable {
     let uploaderId: Int?
     let duration: TimeInterval?
     let `description`: String?
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        return lhs.videoId == rhs.videoId
-    }
 
     var id: Int { videoId }
 }

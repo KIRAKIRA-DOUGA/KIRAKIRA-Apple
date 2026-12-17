@@ -32,6 +32,15 @@ nonisolated struct UserAccount: Identifiable, Hashable, Sendable {
         return account
     }
 
+    func replacingCredentials(email: String, token: String) -> UserAccount {
+        UserAccount(
+            credentials: Credentials(email: email, token: token, uid: credentials.uid, uuid: id),
+            userDataBootstrapHint: userDataBootstrapHint, username: username, userNickname: userNickname,
+            avatar: avatar, userBannerImage: userBannerImage, signature: signature, userBirthday: userBirthday,
+            followingCount: followingCount, followerCount: followerCount
+        )
+    }
+
     var displayName: String {
         if let userNickname, !userNickname.isEmpty { return userNickname }
         if let username, !username.isEmpty { return username }

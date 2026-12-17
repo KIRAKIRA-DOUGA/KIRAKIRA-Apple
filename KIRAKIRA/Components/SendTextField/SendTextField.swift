@@ -7,17 +7,20 @@ struct SendTextField: UIViewControllerRepresentable {
     let prompt: LocalizedStringResource
     let onSend: () -> Void
     let showAddButton: Bool
+    let isActive: Bool
 
     init(
         text: Binding<String>,
         prompt: LocalizedStringResource,
         onSend: @escaping () -> Void,
-        showAddButton: Bool = false
+        showAddButton: Bool = false,
+        isActive: Bool = true
     ) {
         self._text = text
         self.prompt = prompt
         self.onSend = onSend
         self.showAddButton = showAddButton
+        self.isActive = isActive
     }
 
     func makeUIViewController(context: Context) -> SendTextFieldViewController {
@@ -26,6 +29,7 @@ struct SendTextField: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: SendTextFieldViewController, context: Context) {
         controller.loadViewIfNeeded()
+        if !isActive { controller.view.endEditing(true) }
         controller.composerView.update(
             text: text,
             prompt: String(localized: prompt),
@@ -33,6 +37,10 @@ struct SendTextField: UIViewControllerRepresentable {
             onTextChange: { text = $0 },
             onSend: onSend
         )
+    }
+
+    static func dismantleUIViewController(_ controller: SendTextFieldViewController, coordinator: ()) {
+        controller.viewIfLoaded?.endEditing(true)
     }
 
     func sizeThatFits(

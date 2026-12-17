@@ -50,7 +50,8 @@ final class AuthManager {
 
         guard !defaults.bool(forKey: guestModeDefaultsKey) else { return }
         let selectedID = defaults.string(forKey: currentAccountDefaultsKey)
-        let selectedAccount = accounts.first { $0.credentials.uuid == selectedID } ?? accounts.first
+        let valid = accounts.filter { !$0.credentials.token.isEmpty }
+        let selectedAccount = valid.first { $0.credentials.uuid == selectedID } ?? valid.first
         session.activate(selectedAccount?.credentials, bootstrapHint: selectedAccount?.userDataBootstrapHint)
     }
 
@@ -206,8 +207,46 @@ final class AuthManager {
         return result == true
     }
 
+    func verifyAndSwitch(to target: UserAccount) async throws {
+        let revision = session.snapshot.id
+        guard accounts.contains(target), !isLoading else { throw CancellationError() }
+        let request = SessionSnapshot(id: revision, credentials: target.credentials, bootstrapHint: target.userDataBootstrapHint)
+        do {
+            let profile = try await AccountSettingsService(api: apiService, snapshot: request).profile()
+            try publish(profile, for: request)
+            switchAccount(to: target.id)
+        } catch AccountSettingsError.expired {
+            try validateSession(revision)
+            if credentials?.uuid != target.id, let index = accounts.firstIndex(where: { $0.credentials == target.credentials }) {
+                var updated = accounts
+                updated[index] = target.replacingCredentials(email: target.credentials.email, token: "")
+                try persistAccounts(updated)
+                accounts = updated
+            }
+            throw AccountSettingsError.expired
+        }
+    }
+
+    func publish(_ profile: AccountProfileDTO, for request: SessionSnapshot) throws {
+        try validateSession(request.id)
+        guard let credentials = request.credentials, profile.uid == credentials.uid, profile.uuid == credentials.uuid,
+            let account = accounts.first(where: { $0.credentials == credentials }) else { throw CancellationError() }
+        let updated = account.updatingProfile(profile).replacingCredentials(
+            email: profile.email ?? credentials.email, token: credentials.token)
+        guard try storeUpdatedAccount(updated, originalToken: credentials.token) else { throw CancellationError() }
+    }
+
+    func endPasswordSession(_ request: SessionSnapshot) throws {
+        try validateSession(request.id)
+        guard let credentials = request.credentials, self.credentials == credentials else { throw CancellationError() }
+        let updated = accounts.filter { $0.id != credentials.uuid }
+        try persistAccounts(updated)
+        accounts = updated
+        continueAsGuest()
+    }
+
     func switchAccount(to id: String) {
-        guard let account = accounts.first(where: { $0.id == id }) else { return }
+        guard let account = accounts.first(where: { $0.id == id }), !account.credentials.token.isEmpty else { return }
         session.activate(account.credentials, bootstrapHint: account.userDataBootstrapHint)
         defaults.set(account.credentials.uuid, forKey: currentAccountDefaultsKey)
         defaults.set(false, forKey: guestModeDefaultsKey)
@@ -293,7 +332,7 @@ final class AuthManager {
 
     private func refreshAccountProfile(id: String) async {
         let refreshSessionID = session.snapshot.id
-        guard let account = accounts.first(where: { $0.id == id }) else { return }
+        guard let account = accounts.first(where: { $0.id == id }), !account.credentials.token.isEmpty else { return }
         do {
             let request = SelfUserInfoRequestDTO(uuid: account.credentials.uuid, token: account.credentials.token)
             let response = try await apiService.request(
@@ -302,9 +341,12 @@ final class AuthManager {
                 bootstrapHint: account.userDataBootstrapHint
             )
             try validateSession(refreshSessionID)
-            guard response.success, let profile = response.result else { return }
+            guard accounts.contains(account), response.success, let profile = response.result else { return }
 
-            let updatedAccount = account.updatingProfile(profile)
+            guard profile.uid == nil || profile.uid == account.credentials.uid,
+                profile.uuid == nil || profile.uuid == account.id else { return }
+            let updatedAccount = account.updatingProfile(profile).replacingCredentials(
+                email: profile.email ?? account.credentials.email, token: account.credentials.token)
             guard try storeUpdatedAccount(updatedAccount, originalToken: account.credentials.token) else { return }
 
             let stats = try await apiService.request(
@@ -313,7 +355,7 @@ final class AuthManager {
                 bootstrapHint: account.userDataBootstrapHint
             )
             try validateSession(refreshSessionID)
-            if stats.success {
+            if stats.success, accounts.contains(updatedAccount) {
                 _ = try storeUpdatedAccount(
                     updatedAccount.updatingFollowStats(stats), originalToken: account.credentials.token)
             }

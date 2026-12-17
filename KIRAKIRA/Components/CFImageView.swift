@@ -20,35 +20,80 @@ enum CFImageURLBuilder {
 
 struct CFImageView: View {
     let imageId: String?
+    let contentMode: SwiftUI.ContentMode?
+    private nonisolated static let widths = [240, 480, 720, 1080, 2160]
 
-    @Environment(\.displayScale) var displayScale
+    init(imageId: String?, contentMode: SwiftUI.ContentMode? = nil) {
+        self.imageId = imageId
+        self.contentMode = contentMode
+    }
 
-    var body: some View {
-        GeometryReader { geometry in
-            KFImage(buildURL(for: geometry.size, lowResolution: false))
-                .placeholder {
-                    Rectangle()
-                        .fill(Color.gray.opacity(0.3))
-                }
-                .cancelOnDisappear(true)
-                .fade(duration: 0.25)
-                .resizable(resizingMode: .stretch)
+    /// Reuse a decoded thumbnail without starting a disk read or another download during a zoom.
+    static func cachedImage(for imageId: String?, cache: ImageCache = .default) -> UIImage? {
+        guard let imageId, !imageId.isEmpty else { return nil }
+        for width in widths.reversed().map(Optional.some) + [nil] {
+            if let url = CFImageURLBuilder.url(for: imageId, pixelWidth: width),
+                let image = cache.retrieveImageInMemoryCache(forKey: url.cacheKey) {
+                return image
+            }
+        }
+        return nil
+    }
+
+    private nonisolated enum RequestedWidth: Equatable, Sendable {
+        case pending
+        case constrained(Int)
+        case original
+
+        var pixelWidth: Int? {
+            switch self {
+            case .constrained(let width): width
+            case .pending, .original: nil
+            }
         }
     }
 
-    /// Constructs the final Cloudflare URL with size and format variants.
-    private func buildURL(for size: CGSize, lowResolution: Bool?) -> URL? {
-        let pixelWidth: Int? =
-            switch ceil(size.width * displayScale) {
-            case 0..<240: 240
-            case 240..<480: 480
-            case 480..<720: 720
-            case 720..<1080: 1080
-            case 1080..<2160: 2160
-            default: nil
-            }
+    @Environment(\.displayScale) var displayScale
+    @State private var requestedWidth: RequestedWidth = .pending
 
-        return CFImageURLBuilder.url(for: imageId, pixelWidth: pixelWidth)
+    var body: some View {
+        let scale = displayScale
+        Rectangle()
+            .fill(Color(.tertiarySystemFill))
+            .overlay {
+                if requestedWidth != .pending {
+                    let image = KFImage(CFImageURLBuilder.url(for: imageId, pixelWidth: requestedWidth.pixelWidth))
+                        .placeholder {
+                            Rectangle()
+                                .fill(Color(.tertiarySystemFill))
+                        }
+                        .cancelOnDisappear(true)
+                        .fade(duration: 0.25)
+
+                    if let contentMode {
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: contentMode)
+                    } else {
+                        image
+                            .resizable(resizingMode: .stretch)
+                    }
+                }
+            }
+            .transaction { $0.animation = nil }
+            .clipped()
+            .onGeometryChange(for: RequestedWidth.self) { proxy in
+                let width = proxy.size.width
+                guard width > 0 else { return .pending }
+                let pixels = ceil(width * scale)
+                if let bucket = Self.widths.first(where: { pixels < CGFloat($0) }) {
+                    return .constrained(bucket)
+                }
+                return .original
+            } action: { newWidth in
+                guard newWidth != .pending else { return }
+                requestedWidth = newWidth
+            }
     }
 }
 
@@ -58,7 +103,7 @@ struct UserAvatarView: View {
     var body: some View {
         Group {
             if let imageId, !imageId.isEmpty {
-                CFImageView(imageId: imageId)
+                CFImageView(imageId: imageId, contentMode: .fill)
             } else {
                 Image(systemName: "person.crop.circle.fill")
                     .resizable()
