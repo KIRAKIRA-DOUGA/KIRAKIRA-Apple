@@ -41,8 +41,8 @@ struct LargeImageViewerView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black)
             .ignoresSafeArea()
+            .containerBackground(.clear, for: .navigation)
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -103,7 +103,6 @@ struct LargeImageViewerView: View {
             .toolbar(context.areControlsVisible ? .automatic : .hidden, for: .bottomBar)
         }
         .environment(\.colorScheme, .dark)
-        .background(Color.black)
         .statusBarHidden(!context.areControlsVisible)
         .persistentSystemOverlays(context.areControlsVisible ? .visible : .hidden)
         .sensoryFeedback(.success, trigger: completedAction) { _, newValue in
@@ -241,4 +240,5 @@ private enum LargeImageSaveError: LocalizedError, Equatable {
         title: "Sample",
         context: LargeImageViewerContext()
     )
+    .background(Color.black)
 }
