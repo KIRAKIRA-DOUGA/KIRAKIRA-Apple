@@ -16,17 +16,48 @@ final class SearchViewModel {
     var query = "" {
         didSet {
             guard query != oldValue else { return }
+            if query.isEmpty { isComposingIME = false }
             if scope == .tag {
                 invalidateSuggestions()
-            } else if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            } else if trimmedQuery.isEmpty {
                 clearResults()
             }
         }
     }
     var scope: SearchMode = .keyword {
-        didSet { if scope != oldValue { invalidateSuggestions() } }
+        didSet {
+            guard scope != oldValue else { return }
+            isComposingIME = false
+            invalidateSuggestions()
+            clearResults()
+            if scope == .tag, !tokens.isEmpty { submitTags() }
+        }
     }
-    var tokens: [VideoTag] = []
+    var isComposingIME = false {
+        didSet {
+            // Committing marked text can leave the string unchanged.
+            if scope == .tag, oldValue != isComposingIME { invalidateSuggestions() }
+        }
+    }
+
+    private var tokens: [VideoTag] = []
+
+    /// SwiftUI can write an empty token list after switching back to keywords.
+    var searchTokens: [VideoTag] {
+        get { scope == .tag ? tokens : [] }
+        set {
+            guard scope == .tag else { return }
+            // Ignore a late tap on a suggestion from a previous query.
+            let additions = newValue.filter { !tokens.contains($0) }
+            if !additions.isEmpty {
+                guard let available = tagSuggestions.value, additions.allSatisfy(available.contains) else { return }
+                // Clear the draft before a native completion can also trigger Return.
+                query = ""
+            }
+            setTags(newValue)
+        }
+    }
+
     private(set) var submitted: SearchCriteria?
     /// Changes on every submission, so resubmitting the same keyword still starts a new search.
     private(set) var submissionID = 0
@@ -34,8 +65,8 @@ final class SearchViewModel {
     private(set) var tagSuggestions: LoadingState<[VideoTag]> = .idle
     private(set) var tagLookupID = UUID()
     private(set) var history: [SearchHistoryEntry] = []
-    private(set) var sort: SearchSort = .relevance
-    private(set) var order: SearchOrder = .descending
+    var sort: SearchSort = .relevance
+    var order: SearchOrder = .descending
 
     private let service: any VideoSearchServiceProtocol
     private let historyStore: SearchHistoryStore
@@ -43,6 +74,30 @@ final class SearchViewModel {
     private let tagLookupDelay: Duration
     private var syncedRevision: UUID?
     private var completedSubmission: Int?
+
+    private var pendingTagSubmit = false
+    private var editingHistoryID: String?
+
+    var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var showsResults: Bool {
+        switch submitted {
+        case .keyword(let keyword): !isComposingIME && trimmedQuery == keyword
+        case .tags: true
+        case nil: false
+        }
+    }
+
+    var keywordSuggestions: [String] {
+        let text = trimmedQuery
+        guard !isComposingIME, submitted != .keyword(text) else { return [] }
+        return Array(
+            history.lazy.compactMap(\.keyword).filter {
+                if text.isEmpty { return true }
+                return $0.localizedCaseInsensitiveContains(text) && $0.caseInsensitiveCompare(text) != .orderedSame
+            }.prefix(6)
+        )
+    }
 
     var sortedResults: [ThumbVideoItem] {
         sortedSearchVideos(results.value ?? [], sort: sort, order: order)
@@ -74,82 +129,73 @@ final class SearchViewModel {
         )
     }
 
-    func submitKeyword() {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
+    func submit() {
+        guard !isComposingIME else { return }
+        let text = trimmedQuery
+        switch scope {
+        case .keyword:
+            guard !text.isEmpty else {
+                clearResults()
+                return
+            }
+            query = text
+            submit(.keyword(text), entry: SearchHistoryEntry(keyword: text, tags: []))
+        case .tag:
+            guard !text.isEmpty else { return }
+            switch tagSuggestions {
+            case .idle, .loading:
+                // Return during the debounce or request belongs only to this lookup.
+                pendingTagSubmit = true
+            case .success(let tags):
+                let matches = tags.filter { $0.hasName(text) }
+                guard matches.count == 1 else { return }
+                searchTokens += matches
+            case .empty, .error:
+                break
+            }
+        }
+    }
+
+    private func setTags(_ tags: [VideoTag]) {
+        var seen = Set<Int>()
+        tokens = tags.filter { $0.tagId > 0 && seen.insert($0.tagId).inserted }
+        submitTags()
+    }
+
+    private func submitTags() {
+        invalidateSuggestions()
+        guard !tokens.isEmpty else {
             clearResults()
             return
         }
-        query = trimmed
-        let criteria = SearchCriteria.keyword(trimmed)
-        // A new query must not present the previous query's results as its own "previous".
+        let criteria = SearchCriteria.tags(tokens.map(\.tagId).sorted())
+        guard criteria != submitted else { return }
+        submit(criteria, entry: SearchHistoryEntry(keyword: nil, tags: tokens))
+    }
+
+    private func submit(_ criteria: SearchCriteria, entry: SearchHistoryEntry) {
         if criteria != submitted { results = .idle }
         submitted = criteria
         submissionID += 1
-        history = historyStore.record(SearchHistoryEntry(keyword: trimmed, tags: []), owner: session.searchHistoryOwner)
-    }
 
-    func tokensChanged() {
-        guard scope == .tag else { return }
-        let tagIDs = Set(tokens.map(\.tagId).filter { $0 > 0 }).sorted()
-        guard !tagIDs.isEmpty else {
-            clearResults()
-            return
-        }
-        let criteria = SearchCriteria.tags(tagIDs)
-        guard criteria != submitted else { return }
-        results = .idle
-        submitted = criteria
-        submissionID += 1
-        history = historyStore.record(
-            SearchHistoryEntry(keyword: nil, tags: tokens.filter { $0.tagId > 0 }),
-            owner: session.searchHistoryOwner
-        )
-    }
-
-    func selectScope(_ newScope: SearchMode) {
-        guard newScope != scope else { return }
-        scope = newScope
-        scopeChanged()
-    }
-
-    func submitTagQuery() {
-        // Submitting with an empty field (e.g. right after picking a suggestion) must not add another tag.
-        guard scope == .tag,
-            !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-            case .success(let tags) = tagSuggestions,
-            let tag = tags.first
-        else { return }
-        addTag(tag)
-    }
-
-    func addTag(_ tag: VideoTag) {
-        guard scope == .tag, case .success(let tags) = tagSuggestions, tags.contains(tag) else { return }
-        if !tokens.contains(where: { $0.tagId == tag.tagId }) {
-            tokens.append(tag)
-        }
-        query = ""
-        tokensChanged()
-    }
-
-    private func scopeChanged() {
-        clearResults()
-        if scope == .tag, !tokens.isEmpty {
-            tokensChanged()
-        }
+        // Replace only intermediate combinations created during this edit, never an older saved search.
+        let isNewTagSearch = entry.keyword == nil && !history.contains { $0.id == entry.id }
+        history = historyStore.record(entry, owner: session.searchHistoryOwner, replacing: editingHistoryID)
+        editingHistoryID = isNewTagSearch ? entry.id : nil
     }
 
     func useHistory(_ entry: SearchHistoryEntry) {
+        isComposingIME = false
+        tokens = []
+        editingHistoryID = nil
         if let keyword = entry.keyword {
             scope = .keyword
-            tokens = []
             query = keyword
-            submitKeyword()
+            submit()
         } else {
             scope = .tag
             query = ""
-            tokens = entry.tags
-            tokensChanged()
+            setTags(entry.tags)
         }
     }
 
@@ -162,18 +208,17 @@ final class SearchViewModel {
         history = []
     }
 
-    func selectSort(_ newValue: SearchSort) {
-        sort = newValue
-    }
-
-    func selectOrder(_ newValue: SearchOrder) {
-        order = newValue
+    func endSearchEditing() {
+        // A later visit can restore the same text and tokens, but starts a new edit.
+        pendingTagSubmit = false
+        editingHistoryID = nil
     }
 
     /// `.task` also runs when the tab or a covered screen reappears; only a real session transition resets the search.
     func sessionDidChange() {
         guard syncedRevision != session.sessionID else { return }
         syncedRevision = session.sessionID
+        isComposingIME = false
         query = ""
         tokens = []
         clearResults()
@@ -193,6 +238,7 @@ final class SearchViewModel {
         let submission = submissionID
         // A pull-to-refresh can outlive a new submission of the very same criteria.
         var isCurrent: Bool { submissionID == submission && submitted == criteria && session.sessionID == revision }
+        let previous = results
         results.beginLoading()
 
         do {
@@ -210,7 +256,12 @@ final class SearchViewModel {
         } catch is CancellationError {
             // A cancelled superseded query must not touch the new query's loading state.
             guard isCurrent else { return }
-            results.cancelLoading()
+            // Empty and error states have no previous value. Returning to idle would leave the spinner up.
+            if previous.isLoading {
+                results.cancelLoading()
+            } else {
+                results = previous
+            }
         } catch {
             guard isCurrent else { return }
             results = .error(error.localizedDescription)
@@ -220,19 +271,21 @@ final class SearchViewModel {
     private func invalidateSuggestions() {
         // Invalidate synchronously, before SwiftUI starts the next debounced lookup.
         tagSuggestions = .idle
+        pendingTagSubmit = false
         tagLookupID = UUID()
     }
 
     func lookupTags() async {
-        guard scope == .tag else { return }
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Wait for CJK IME marked text (such as uncommitted Pinyin) to commit before querying tags.
+        guard scope == .tag, !isComposingIME else { return }
+        let trimmed = trimmedQuery
         guard !trimmed.isEmpty else {
             tagSuggestions = .idle
             return
         }
         let revision = session.sessionID
         let lookup = tagLookupID
-        var isCurrent: Bool { tagLookupID == lookup && session.sessionID == revision }
+        var isCurrent: Bool { tagLookupID == lookup && session.sessionID == revision && !isComposingIME }
         do {
             try await Task.sleep(for: tagLookupDelay)
         } catch {
@@ -248,6 +301,10 @@ final class SearchViewModel {
             let selected = Set(tokens.map(\.tagId))
             let filtered = tags.filter { !selected.contains($0.tagId) }
             tagSuggestions = filtered.isEmpty ? .empty : .success(filtered)
+            if pendingTagSubmit {
+                pendingTagSubmit = false
+                submit()
+            }
         } catch is CancellationError {
             guard isCurrent else { return }
             tagSuggestions.cancelLoading()
@@ -258,8 +315,17 @@ final class SearchViewModel {
     }
 
     private func clearResults() {
+        editingHistoryID = nil
         submitted = nil
         completedSubmission = nil
         results = .idle
+    }
+}
+
+extension VideoTag {
+    fileprivate func hasName(_ text: String) -> Bool {
+        tagNameList.contains { group in
+            group.tagName.contains { $0.name.caseInsensitiveCompare(text) == .orderedSame }
+        }
     }
 }

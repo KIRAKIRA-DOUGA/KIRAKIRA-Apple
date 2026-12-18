@@ -59,14 +59,21 @@ final class SearchHistoryStoreTests {
     }
 
     @Test
-    func capAtThirtyEntries() {
-        for i in 0..<40 {
+    func keepsThirtyMostRecentEntriesAcrossUpgradesAndNewSearches() throws {
+        let history = (0..<40).reversed().map { entry("kw\($0)") }
+        defaults.set(try JSONEncoder().encode(history), forKey: "searchHistory.u")
+        let recent = Array(history.prefix(30))
+        #expect(store.entries(owner: "u") == recent)
+        let saved = try #require(defaults.data(forKey: "searchHistory.u"))
+        #expect(try JSONDecoder().decode([SearchHistoryEntry].self, from: saved) == recent)
+
+        for i in 40..<50 {
             store.record(entry("kw\(i)"), owner: "u")
         }
         let entries = store.entries(owner: "u")
         #expect(entries.count == 30)
-        #expect(entries.first?.keyword == "kw39")
-        #expect(entries.last?.keyword == "kw10")
+        #expect(entries.first?.keyword == "kw49")
+        #expect(entries.last?.keyword == "kw20")
     }
 
     @Test
