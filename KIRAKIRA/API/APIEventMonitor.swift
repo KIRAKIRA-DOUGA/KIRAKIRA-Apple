@@ -7,12 +7,6 @@ nonisolated final class APIEventMonitor: EventMonitor {
     let queue = DispatchQueue(label: "moe.kirakira.api.eventMonitor")
     private let logger = Logger(subsystem: "moe.kirakira", category: "API")
 
-    func requestDidResume(_ request: Request) {
-        let method = request.request?.httpMethod ?? ""
-        let path = request.request?.url?.path ?? ""
-        logger.debug("\(method, privacy: .public) \(path, privacy: .public)")
-    }
-
     func request(_ request: Request, didFailToCreateURLRequestWithError error: AFError) {
         logger.error("Failed to create URLRequest: \(error.localizedDescription, privacy: .public)")
     }
