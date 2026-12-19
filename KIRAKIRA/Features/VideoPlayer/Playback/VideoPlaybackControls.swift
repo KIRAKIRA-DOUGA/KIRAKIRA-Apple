@@ -8,7 +8,7 @@ struct VideoPlaybackControls: View {
     @Environment(\.overlayArrangementZIndex) private var overlayZIndex
     @State private var settings: PlayerSettings?
     @Binding var danmakuVisible: Bool
-    @Bindable var model: VideoPlaybackModel
+    let model: VideoPlaybackModel
     @Environment(PictureInPictureCoordinator.self) private var pip
     let isFullscreen: Bool
     let toggleFullscreen: () -> Void
@@ -83,15 +83,12 @@ struct VideoPlaybackControls: View {
                 Spacer()
 
                 HStack(spacing: 8) {
-                    VideoPlaybackTimeline(
-                        progress: $model.progress,
-                        isScrubbing: $model.isScrubbing,
-                        elapsedText: model.elapsedText,
-                        remainingText: model.remainingText,
-                        duration: model.duration,
-                        canSeek: model.canSeek,
-                        height: 44
-                    )
+                    // Keep the row's layout while hidden without observing playback ticks.
+                    if model.controlsVisible {
+                        VideoPlaybackTimeline(model: model)
+                    } else {
+                        Spacer(minLength: 0)
+                    }
 
                     Button(action: toggleFullscreen) {
                         Label(
@@ -203,15 +200,7 @@ struct VideoPlaybackControls: View {
 
     private var tabletopControls: some View {
         VStack(spacing: 12) {
-            VideoPlaybackTimeline(
-                progress: $model.progress,
-                isScrubbing: $model.isScrubbing,
-                elapsedText: model.elapsedText,
-                remainingText: model.remainingText,
-                duration: model.duration,
-                canSeek: model.canSeek,
-                height: 44
-            )
+            VideoPlaybackTimeline(model: model)
 
             transportControls(spacing: 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

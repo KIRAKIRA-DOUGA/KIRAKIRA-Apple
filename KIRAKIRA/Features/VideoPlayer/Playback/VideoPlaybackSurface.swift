@@ -29,7 +29,9 @@ struct VideoPlaybackSurface: View {
             } else {
                 ZStack {
                     videoLayer
-                    controlsOverlay
+                    if isSource {
+                        controlsOverlay
+                    }
                 }
             }
         }
