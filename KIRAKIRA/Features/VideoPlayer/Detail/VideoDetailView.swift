@@ -184,6 +184,7 @@ struct VideoDetailView: View {
                 if verticalEdge == nil {
                     VideoCloseButton(onClose: closePlayer)
                         .padding(12)
+                        .containerCornerOffset(.leading)
                         .environment(\.colorScheme, .dark)
                 }
             }

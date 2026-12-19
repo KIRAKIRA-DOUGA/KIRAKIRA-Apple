@@ -77,7 +77,11 @@ struct VideoPlaybackControls: View {
                     Spacer()
                     playbackOptions
                 }
+                .padding([.top, .horizontal], 12)
+                .containerCornerOffset(.leading, sizeToFit: true)
+
                 Spacer()
+
                 HStack(spacing: 8) {
                     VideoPlaybackTimeline(
                         progress: $model.progress,
@@ -101,8 +105,8 @@ struct VideoPlaybackControls: View {
                     }
                     .frame(width: 44, height: 44)
                 }
+                .padding([.bottom, .horizontal], 12)
             }
-            .padding(12)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
