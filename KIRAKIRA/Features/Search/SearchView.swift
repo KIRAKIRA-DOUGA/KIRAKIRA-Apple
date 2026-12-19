@@ -24,7 +24,6 @@ struct SearchView: View {
 
 private struct SearchContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppSetting(\.videoDisplayStyle) private var videoDisplayStyle
     let services: AppServices
     @State private var viewModel: SearchViewModel
     let animationNamespace: Namespace.ID
@@ -57,7 +56,6 @@ private struct SearchContentView: View {
         NavigationStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(.systemGroupedBackground).ignoresSafeArea())
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: viewModel.submitted)
                 .navigationTitle(.search)
                 .toolbarTitleDisplayMode(.inlineLarge)
@@ -75,13 +73,6 @@ private struct SearchContentView: View {
                 }
                 .navigationDestination(for: Category.self) { category in
                     CategoryVideoListView(category: category, animationNamespace: animationNamespace)
-                }
-                .toolbar {
-                    if viewModel.showsResults, viewModel.results.value != nil {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            sortAndViewMenu
-                        }
-                    }
                 }
         }
     }
@@ -121,44 +112,7 @@ private struct SearchContentView: View {
             .padding(.vertical)
         }
         .scrollBounceBehavior(.always, axes: .vertical)
-    }
-
-    // MARK: - Toolbar
-
-    private var sortAndViewMenu: some View {
-        @Bindable var viewModel = viewModel
-        return Menu {
-            Picker(selection: $viewModel.sort) {
-                ForEach(SearchSort.allCases) { sort in
-                    Text(sort.title).tag(sort)
-                }
-            } label: {
-                Text(.searchSortBy)
-            }
-            .pickerStyle(.inline)
-
-            if viewModel.sort != .relevance {
-                Picker(selection: $viewModel.order) {
-                    ForEach(SearchOrder.allCases) { order in
-                        Text(order.title).tag(order)
-                    }
-                } label: {
-                    Text(.searchSortOrder)
-                }
-                .pickerStyle(.inline)
-            }
-
-            Picker(selection: $videoDisplayStyle) {
-                ForEach(ViewStyle.allCases) { style in
-                    Text(style.displayName).tag(style)
-                }
-            } label: {
-                Text(.searchViewStyle)
-            }
-            .pickerStyle(.inline)
-        } label: {
-            Label(.searchSortAndView, systemImage: "line.3.horizontal.decrease")
-        }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
     }
 }
 
@@ -181,26 +135,6 @@ private struct CategoryCard: View {
         .frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
         .contentShape(.rect(cornerRadius: 20))
-    }
-}
-
-extension SearchSort {
-    fileprivate var title: LocalizedStringResource {
-        switch self {
-        case .relevance: .searchSortRelevance
-        case .uploadDate: .searchSortUploadDate
-        case .views: .searchSortViews
-        case .duration: .searchSortDuration
-        }
-    }
-}
-
-extension SearchOrder {
-    fileprivate var title: LocalizedStringResource {
-        switch self {
-        case .descending: .searchOrderDescending
-        case .ascending: .searchOrderAscending
-        }
     }
 }
 

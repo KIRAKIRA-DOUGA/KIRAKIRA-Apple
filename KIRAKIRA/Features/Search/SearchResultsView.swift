@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SearchResultsView: View {
+    @AppSetting(\.videoDisplayStyle) private var videoDisplayStyle
     let viewModel: SearchViewModel
     let animationNamespace: Namespace.ID
 
@@ -15,9 +16,17 @@ struct SearchResultsView: View {
                 stateContainer { ErrorView(errorMessage: message) }
             case .loading(previous: .some), .success:
                 let videos = viewModel.sortedResults
-                VideoListView(videos: videos.map { VideoCardItem($0) }, animationNamespace: animationNamespace)
-                    .scrollDismissesKeyboard(.immediately)
-                    .navigationSubtitle(Text(.searchResultCount(count: videos.count)))
+                ScrollView {
+                    VStack(spacing: 0) {
+                        resultsHeader
+                        VideoListView(
+                            videos: videos.map { VideoCardItem($0) },
+                            animationNamespace: animationNamespace,
+                            isEmbedded: true
+                        )
+                    }
+                }
+                .scrollDismissesKeyboard(.immediately)
             }
         }
         .refreshable {
@@ -46,6 +55,88 @@ struct SearchResultsView: View {
             } description: {
                 Text(.searchNoTagResultsDescription)
             }
+        }
+    }
+
+    private var resultsHeader: some View {
+        @Bindable var viewModel = viewModel
+        return HStack {
+            Spacer()
+            Menu {
+                Picker(selection: $viewModel.sort) {
+                    ForEach(SearchSort.allCases) { sort in
+                        Text(sort.title).tag(sort)
+                    }
+                } label: {
+                    Text(.searchSortBy)
+                }
+                .pickerStyle(.inline)
+
+                if viewModel.sort != .relevance {
+                    Picker(selection: $viewModel.order) {
+                        ForEach(SearchOrder.allCases) { order in
+                            Text(order.title).tag(order)
+                        }
+                    } label: {
+                        Text(.searchSortOrder)
+                    }
+                    .pickerStyle(.inline)
+                }
+
+                Picker(selection: $videoDisplayStyle) {
+                    ForEach(ViewStyle.allCases) { style in
+                        Label(style.displayName, systemImage: style.systemImage).tag(style)
+                    }
+                } label: {
+                    Text(.searchViewStyle)
+                }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 4) {
+                    Text(viewModel.sort.title)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .imageScale(.small)
+                        .accessibilityHidden(true)
+                }
+                .font(.subheadline)
+                .foregroundStyle(Color(.secondaryLabel))
+                .padding(.vertical, 12)
+                .padding(.leading, 12)
+                .contentShape(.rect)
+            }
+            .accessibilityLabel(.searchSortBy)
+            .accessibilityValue(viewModel.sort.title)
+        }
+        .padding(.horizontal, 16)
+    }
+}
+
+extension ViewStyle {
+    fileprivate var systemImage: String {
+        switch self {
+        case .card: "rectangle"
+        case .smallCard: "square.grid.2x2"
+        case .row: "rectangle.grid.1x3"
+        }
+    }
+}
+
+extension SearchSort {
+    fileprivate var title: LocalizedStringResource {
+        switch self {
+        case .relevance: .searchSortRelevance
+        case .uploadDate: .searchSortUploadDate
+        case .views: .searchSortViews
+        case .duration: .searchSortDuration
+        }
+    }
+}
+
+extension SearchOrder {
+    fileprivate var title: LocalizedStringResource {
+        switch self {
+        case .descending: .searchOrderDescending
+        case .ascending: .searchOrderAscending
         }
     }
 }

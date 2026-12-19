@@ -3890,41 +3890,6 @@
         }
       }
     },
-    "SEARCH_RESULT_COUNT" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%(count)lld video"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%(count)lld videos"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%(count)lld 个视频"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "SEARCH_SCOPE_KEYWORD" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3955,23 +3920,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标签"
-          }
-        }
-      }
-    },
-    "SEARCH_SORT_AND_VIEW" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sort & View"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "排序与显示"
           }
         }
       }

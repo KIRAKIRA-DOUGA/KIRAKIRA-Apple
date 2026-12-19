@@ -41,6 +41,11 @@ struct SearchInputModifier: ViewModifier {
                     isSearchFocused = true
                 }
             }
+            .onChange(of: viewModel.submissionID) {
+                if viewModel.showsResults {
+                    isSearchPresented = true
+                }
+            }
             .onChange(of: viewModel.query) { syncComposition() }
             .onChange(of: isSearchFocused) {
                 if !isSearchFocused { endEditing() }
@@ -96,48 +101,82 @@ struct SearchInputModifier: ViewModifier {
     private var searchSuggestions: some View {
         switch viewModel.scope {
         case .keyword:
-            ForEach(viewModel.keywordSuggestions, id: \.self) { keyword in
-                Label(keyword, systemImage: "clock.arrow.circlepath")
-                    .searchCompletion(keyword)
+            if !viewModel.keywordSuggestions.isEmpty {
+                Section {
+                    ForEach(viewModel.keywordSuggestions, id: \.self) { keyword in
+                        Label {
+                            Text(verbatim: keyword)
+                                .foregroundStyle(Color(.label))
+                        } icon: {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .foregroundStyle(Color(.secondaryLabel))
+                        }
+                        .searchCompletion(keyword)
+                    }
+                }
+                .listSectionSeparator(.hidden)
             }
         case .tag:
             switch viewModel.tagSuggestions {
             case .loading:
                 HStack {
+                    Spacer()
                     ProgressView()
-                    Text(verbatim: viewModel.trimmedQuery)
-                        .foregroundStyle(.secondary)
+                    Spacer()
                 }
+                .padding(.vertical, 32)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             case .success(let tags):
-                ForEach(tags) { tag in
-                    tagSuggestionRow(tag)
-                        .searchCompletion(tag)
+                Section {
+                    ForEach(tags) { tag in
+                        tagSuggestionRow(tag)
+                            .searchCompletion(tag)
+                    }
                 }
+                .listSectionSeparator(.hidden)
             case .empty:
-                Text(.searchTagsEmpty)
-                    .foregroundStyle(.secondary)
+                ContentUnavailableView(.searchTagsEmpty, systemImage: "tag")
+                    .padding(.vertical, 32)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             case .error(let message):
-                Text(message)
-                    .foregroundStyle(.secondary)
+                ContentUnavailableView {
+                    Label(message, systemImage: "xmark.octagon.fill")
+                        .symbolRenderingMode(.multicolor)
+                }
+                .padding(.vertical, 32)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             case .idle:
-                EmptyView()
+                if !viewModel.recentTagSuggestions.isEmpty {
+                    Section {
+                        ForEach(viewModel.recentTagSuggestions) { tag in
+                            tagSuggestionRow(tag, systemImage: "clock.arrow.circlepath")
+                                .searchCompletion(tag)
+                        }
+                    }
+                    .listSectionSeparator(.hidden)
+                }
             }
         }
     }
 
-    private func tagSuggestionRow(_ tag: VideoTag) -> some View {
+    private func tagSuggestionRow(_ tag: VideoTag, systemImage: String = "tag") -> some View {
         let name = tag.displayName(locale: locale)
         return Label {
             VStack(alignment: .leading) {
                 Text(verbatim: name)
+                    .foregroundStyle(Color(.label))
                 if let original = tag.originalName, original != name {
                     Text(verbatim: original)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(.secondaryLabel))
                 }
             }
         } icon: {
-            Image(systemName: "tag")
+            Image(systemName: systemImage)
+                .foregroundStyle(Color(.secondaryLabel))
         }
     }
 }

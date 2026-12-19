@@ -737,4 +737,33 @@ final class SearchViewModelTests {
         #expect(model.tagSuggestions == .idle)
         #expect(model.submitted == .tags([5]))
     }
+
+    @Test
+    func recentTagSuggestionsDeduplicateLimitAndAllowSelection() {
+        let store = SearchHistoryStore(defaults: defaults)
+        let session = MockSearchSession()
+        // Record entries so the newest entries contain duplicates and >6 distinct tags total.
+        _ = store.record(SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(1), SearchTestSupport.tag(2)]), owner: session.searchHistoryOwner)
+        _ = store.record(SearchHistoryEntry(keyword: "kw", tags: []), owner: session.searchHistoryOwner)
+        _ = store.record(SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(3), SearchTestSupport.tag(4)]), owner: session.searchHistoryOwner)
+        _ = store.record(SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(5), SearchTestSupport.tag(6), SearchTestSupport.tag(7), SearchTestSupport.tag(3)]), owner: session.searchHistoryOwner)
+
+        let model = SearchViewModel(
+            service: MockVideoSearchService(),
+            historyStore: store,
+            session: session,
+            tagLookupDelay: .zero
+        )
+        model.sessionDidChange()
+        model.scope = .tag
+
+        #expect(model.recentTagSuggestions.map(\.tagId) == [5, 6, 7, 3, 4, 1])
+
+        let chosen = model.recentTagSuggestions[0]
+        model.searchTokens.append(chosen)
+
+        #expect(model.searchTokens == [chosen])
+        #expect(model.submitted == .tags([5]))
+        #expect(model.recentTagSuggestions.isEmpty)
+    }
 }
