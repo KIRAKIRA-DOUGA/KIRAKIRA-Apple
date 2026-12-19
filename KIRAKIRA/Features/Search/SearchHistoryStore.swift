@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 final class SearchHistoryStore {
-    static let limit = 30
+    private static let limit = 30
 
     private let defaults: UserDefaults
 
@@ -17,13 +17,19 @@ final class SearchHistoryStore {
             defaults.removeObject(forKey: key)
             return []
         }
-        return normalize(decoded)
+        let entries = Array(normalize(decoded).prefix(Self.limit))
+        if decoded.count > Self.limit {
+            save(entries, owner: owner)
+        }
+        return entries
     }
 
     @discardableResult
-    func record(_ entry: SearchHistoryEntry, owner: String) -> [SearchHistoryEntry] {
+    func record(_ entry: SearchHistoryEntry, owner: String, replacing previousID: String? = nil) -> [SearchHistoryEntry]
+    {
         var entries = entries(owner: owner)
         guard let normalized = normalize([entry]).first else { return entries }
+        if let previousID, entries.first?.id == previousID { entries.removeFirst() }
         entries.removeAll { $0.id == normalized.id }
         entries.insert(normalized, at: 0)
         if entries.count > Self.limit {

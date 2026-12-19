@@ -8,6 +8,7 @@ struct MainView: View {
     @Namespace private var animationNamespace
 
     @State private var mainTabSelection: MainTab = .home
+    @State private var searchFocusTrigger = 0
     @State private var pip = PictureInPictureCoordinator()
     @Environment(\.scenePhase) private var scenePhase
     @AppSetting(\.automaticPiP) private var automaticPiP
@@ -31,6 +32,9 @@ struct MainView: View {
                 )
             },
             set: { newValue in
+                if newValue == .search, mainTabSelection == .search {
+                    searchFocusTrigger += 1
+                }
                 mainTabSelection = newValue
             }
         )
@@ -109,7 +113,7 @@ struct MainView: View {
             .hidden(isRegularWidth)
 
             Tab(value: MainTab.search, role: .search) {
-                SearchView(animationNamespace: animationNamespace)
+                SearchView(animationNamespace: animationNamespace, focusTrigger: searchFocusTrigger)
             }
         }
         .tabViewSidebarBottomBar {
