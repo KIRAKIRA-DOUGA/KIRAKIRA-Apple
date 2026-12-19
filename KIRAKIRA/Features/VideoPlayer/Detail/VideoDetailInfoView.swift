@@ -17,13 +17,12 @@ struct VideoDetailInfoView: View {
                     onShowLogin: onShowLogin
                 )
                 metadata
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 12) {
                     VideoDetailActions(videoId: video.videoId, title: video.title, reactions: $pageState.reactions)
 
                     if !video.description.allSatisfy(\.isWhitespace) {
                         Text(video.description)
                             .textSelection(.enabled)
-                            .padding(.top, 10)
                     }
 
                     if !video.tags.isEmpty {

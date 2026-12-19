@@ -7,26 +7,22 @@ struct VideoTagsView: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        HFlow(alignment: .top, itemSpacing: 14, rowSpacing: 0) {
+        HFlow(alignment: .top, itemSpacing: 8, rowSpacing: 8) {
             ForEach(tags) { tag in
                 let name = tag.displayName(locale: locale)
                 Button {
                     onOpenTag(tag.id)
                 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        if !name.hasPrefix("#") {
-                            Text(verbatim: "#").fontWeight(.semibold)
-                        }
-                        Text(verbatim: name)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-                    .contentShape(.rect)
+                    Text(verbatim: name)
+                        .font(.subheadline)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .tint(.secondary)
+                .foregroundStyle(.primary)
                 .accessibilityLabel(Text(verbatim: name))
                 .accessibilityHint(Text(.tagOpenHint))
             }
