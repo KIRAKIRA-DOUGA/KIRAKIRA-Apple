@@ -334,6 +334,7 @@ final class DanmakuRenderView: UIView {
             let animation: CABasicAnimation
             if flight.mode.moving {
                 animation = CABasicAnimation(keyPath: "position.x")
+                animation.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
                 animation.fromValue = layer.position.x
                 animation.toValue = flight.left(at: flight.end, width: layout.size.width)
             } else {
