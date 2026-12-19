@@ -1,5 +1,5 @@
 <div align="center">
-	<img width="128" height="128" alt="image" src="https://github.com/user-attachments/assets/d376d978-afb7-4ae2-8669-05ae387db018" />
+	<img width="128" height="128" alt="image" src="docs/assets/app-icon.png" />
 	<h1>KIRAKIRA for Apple Devices</h1>
 	KIRAKIRA's official client for Apple Devices.
 </div>
