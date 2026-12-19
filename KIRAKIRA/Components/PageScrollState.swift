@@ -72,19 +72,22 @@ struct PageList<Item: Identifiable, Header: View, Row: View>: View where Item.ID
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                header()
-                ForEach(items) { item in
-                    row(item)
-                        .onGeometryChange(for: Bool.self) { [listSpace, topInset] geometry in
-                            let frame = geometry.frame(in: .named(listSpace))
-                            return frame.minY <= topInset && frame.maxY > topInset
-                        } action: { atTop in
-                            if atTop && isActive && viewport.scrolling {
-                                viewport.record(item.id, in: state)
+                Section {
+                    header()
+                    ForEach(items) { item in
+                        row(item)
+                            .onGeometryChange(for: Bool.self) { [listSpace, topInset] geometry in
+                                let frame = geometry.frame(in: .named(listSpace))
+                                return frame.minY <= topInset && frame.maxY > topInset
+                            } action: { atTop in
+                                if atTop && isActive && viewport.scrolling {
+                                    viewport.record(item.id, in: state)
+                                }
                             }
-                        }
-                        .listRowInsets(.vertical, 0)
+                            .listRowInsets(.vertical, 0)
+                    }
                 }
+                .listSectionSeparator(.hidden)
             }
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 0)

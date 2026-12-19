@@ -79,15 +79,17 @@ struct VideoListView: View {
 
     private var rowList: some View {
         List {
-            ForEach(videos) { video in
-                VideoCardButton(videoID: video.videoId, imageID: video.image, style: videoDisplayStyle) {
-                    videoContent(for: video, style: .row)
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in
-                            VideoRowLayout<EmptyView, EmptyView>.separatorLeadingInset
-                        }
-                        .navigationLinkIndicatorVisibility(.hidden)
+            Section {
+                ForEach(videos) { video in
+                    VideoCardButton(videoID: video.videoId, imageID: video.image, style: videoDisplayStyle) {
+                        videoContent(for: video, style: .row)
+                    }
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in
+                        VideoRowLayout<EmptyView, EmptyView>.separatorLeadingInset
+                    }
                 }
             }
+            .listSectionSeparator(.hidden)
         }
         .listStyle(.plain)
     }

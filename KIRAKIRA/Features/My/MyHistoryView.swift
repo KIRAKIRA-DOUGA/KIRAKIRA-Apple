@@ -102,6 +102,7 @@ struct MyHistoryView: View {
                 } header: {
                     Text(section.date, format: .smartDate)
                 }
+                .listSectionSeparator(.hidden)
             }
         }
         .listStyle(.plain)
