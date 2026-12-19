@@ -238,13 +238,23 @@ struct VideoDetailView: View {
         await viewModel.fetchVideo(of: videoId, apiService: services.apiService, session: services.auth.session)
         guard !pull.isLeaving, !Task.isCancelled, services.auth.session.snapshot.id == sessionID else { return }
         if let url = viewModel.state.value?.videoPart.first?.m3u8URL {
+            await Self.configureAudioSession()
+            guard !pull.isLeaving, !Task.isCancelled, services.auth.session.snapshot.id == sessionID else { return }
             preparePlayback(url: url)
         }
         _ = await (comments, danmaku)
     }
 
+    @concurrent
+    private static func configureAudioSession() async {
+        let session = AVAudioSession.sharedInstance()
+        guard session.category != .playback || session.mode != .moviePlayback || !session.categoryOptions.isEmpty else {
+            return
+        }
+        try? session.setCategory(.playback, mode: .moviePlayback)
+    }
+
     private func preparePlayback(url: URL) {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         let player = AVPlayer(url: url)
         let history = VideoPlaybackHistoryController(historyManager: historyManager, session: services.auth.session)
         history.attach(to: player, videoID: videoId, resumeAt: historyManager.resumePosition(for: videoId))
