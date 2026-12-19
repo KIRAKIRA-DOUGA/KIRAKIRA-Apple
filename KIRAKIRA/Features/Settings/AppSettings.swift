@@ -1,24 +1,23 @@
-import Combine
 import SwiftUI
 
-public class AppSettings: ObservableObject {
-    @AppStorage("videoDisplayStyle") var videoDisplayStyle: ViewStyle = .card
-    @AppStorage("isFirstLaunch") var isFirstLaunch: Bool = true
-    @AppStorage("globalColorScheme") var globalColorScheme: GlobalColorScheme = .auto
-    @AppStorage("tabViewCustomization") var tabViewCustomization = TabViewCustomization()
+public struct AppSettings {
+    let videoDisplayStyle = AppStorage(wrappedValue: ViewStyle.card, "videoDisplayStyle")
+    let isFirstLaunch = AppStorage(wrappedValue: true, "isFirstLaunch")
+    let globalColorScheme = AppStorage(wrappedValue: GlobalColorScheme.auto, "globalColorScheme")
+    let tabViewCustomization = AppStorage(wrappedValue: TabViewCustomization(), "tabViewCustomization")
 
-    @AppStorage("autoplay") var autoplay = false
-    @AppStorage("inAppMiniPlayer") var inAppMiniPlayer = true
-    @AppStorage("automaticPiP") var automaticPiP = true
-    @AppStorage("danmakuVisible") var danmakuVisible = true
-    @AppStorage("danmakuOpacity") var danmakuOpacity = 1.0
-    @AppStorage("danmakuScale") var danmakuScale = 1.0
-    @AppStorage("danmakuSpeed") var danmakuSpeed = 1.0
-    @AppStorage("danmakuRegion") var danmakuRegion = 100
-    @AppStorage("danmakuRTL") var danmakuRTL = true
-    @AppStorage("danmakuLTR") var danmakuLTR = true
-    @AppStorage("danmakuTop") var danmakuTop = true
-    @AppStorage("danmakuBottom") var danmakuBottom = true
+    let autoplay = AppStorage(wrappedValue: false, "autoplay")
+    let inAppMiniPlayer = AppStorage(wrappedValue: true, "inAppMiniPlayer")
+    let automaticPiP = AppStorage(wrappedValue: true, "automaticPiP")
+    let danmakuVisible = AppStorage(wrappedValue: true, "danmakuVisible")
+    let danmakuOpacity = AppStorage(wrappedValue: 1.0, "danmakuOpacity")
+    let danmakuScale = AppStorage(wrappedValue: 1.0, "danmakuScale")
+    let danmakuSpeed = AppStorage(wrappedValue: 1.0, "danmakuSpeed")
+    let danmakuRegion = AppStorage(wrappedValue: 100, "danmakuRegion")
+    let danmakuRTL = AppStorage(wrappedValue: true, "danmakuRTL")
+    let danmakuLTR = AppStorage(wrappedValue: true, "danmakuLTR")
+    let danmakuTop = AppStorage(wrappedValue: true, "danmakuTop")
+    let danmakuBottom = AppStorage(wrappedValue: true, "danmakuBottom")
 
     public static let shared = AppSettings()
 }
@@ -27,27 +26,18 @@ public class AppSettings: ObservableObject {
 /// allowing views to read and write shared app configuration using a key path.
 @propertyWrapper
 public struct AppSetting<T>: DynamicProperty {
-    @ObservedObject private var appSettings: AppSettings
-    private let keyPath: ReferenceWritableKeyPath<AppSettings, T>
+    @AppStorage private var value: T
 
-    public init(_ keyPath: ReferenceWritableKeyPath<AppSettings, T>, appSettings: AppSettings = .shared) {
-        self.keyPath = keyPath
-        self.appSettings = appSettings
+    public init(_ keyPath: KeyPath<AppSettings, AppStorage<T>>, appSettings: AppSettings = .shared) {
+        _value = appSettings[keyPath: keyPath]
     }
 
     public var wrappedValue: T {
-        get { appSettings[keyPath: keyPath] }
-        nonmutating set { appSettings[keyPath: keyPath] = newValue }
+        get { value }
+        nonmutating set { value = newValue }
     }
 
-    public var projectedValue: Binding<T> {
-        Binding(
-            get: { appSettings[keyPath: keyPath] },
-            set: { value in
-                appSettings[keyPath: keyPath] = value
-            }
-        )
-    }
+    public var projectedValue: Binding<T> { $value }
 }
 
 enum ViewStyle: String, CaseIterable, Identifiable {

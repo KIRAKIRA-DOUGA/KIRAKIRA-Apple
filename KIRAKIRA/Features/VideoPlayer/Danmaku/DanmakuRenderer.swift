@@ -24,17 +24,70 @@ actor DanmakuRenderer {
         timeline = DanmakuTimeline(layout: layout)
     }
 
-    func batch(at time: TimeInterval) throws -> DanmakuBatch {
+    func batch(at time: TimeInterval, layout: DanmakuLayout? = nil) async throws -> DanmakuBatch {
         try Task.checkCancellation()
+        if let layout, timeline.layout != layout {
+            let sameText = timeline.layout.hasSameTextMetrics(as: layout)
+            timeline = DanmakuTimeline(layout: layout)
+            if !sameText {
+                text = DanmakuTextRenderer(layout: layout)
+                resident.removeAll(keepingCapacity: true)
+            }
+        }
         guard time.isFinite, time >= 0 else { return DanmakuBatch(sprites: [], refreshAt: 0) }
         try timeline.prepare(items, from: time, through: time + Self.lookahead, measure: text.measure)
+        var resolved: [Int: CGImage] = [:]
+        var keyForFlight: [Int: String] = [:]
+        var jobs: [String: DanmakuTextRenderer.RasterJob] = [:]
+        for flight in timeline.flights {
+            try Task.checkCancellation()
+            if let image = resident[flight.index] {
+                resolved[flight.index] = image
+                continue
+            }
+            switch text.prepareImage(for: items[flight.index]) {
+            case .cached(let image):
+                resolved[flight.index] = image
+            case .job(let job):
+                keyForFlight[flight.index] = job.key
+                if jobs[job.key] == nil {
+                    jobs[job.key] = job
+                }
+            case .none:
+                continue
+            }
+        }
+        var rasterized: [String: CGImage] = [:]
+        if jobs.count == 1, let job = jobs.values.first {
+            try Task.checkCancellation()
+            if let image = DanmakuTextRenderer.rasterize(job) {
+                rasterized[job.key] = image
+                text.storeImage(image, forKey: job.key)
+            }
+        } else if jobs.count > 1 {
+            try await withThrowingTaskGroup(of: (String, CGImage?).self) { group in
+                for job in jobs.values {
+                    group.addTask {
+                        try Task.checkCancellation()
+                        return (job.key, DanmakuTextRenderer.rasterize(job))
+                    }
+                }
+                for try await (key, image) in group {
+                    if let image {
+                        rasterized[key] = image
+                        text.storeImage(image, forKey: key)
+                    }
+                }
+            }
+            try Task.checkCancellation()
+        }
         var sprites: [DanmakuSprite] = []
         var next: [Int: CGImage] = [:]
         // The player's existing time observer wakes us shortly before the next launch, not on every display frame.
         var refresh = timeline.nextStart(in: items) - Self.lookahead / 2
         for flight in timeline.flights {
-            try Task.checkCancellation()
-            guard let image = resident[flight.index] ?? text.image(for: items[flight.index]) else { continue }
+            let image = resolved[flight.index] ?? keyForFlight[flight.index].flatMap { rasterized[$0] }
+            guard let image else { continue }
             next[flight.index] = image
             sprites.append(DanmakuSprite(flight: flight, image: image))
             refresh = min(refresh, flight.end)
@@ -67,11 +120,30 @@ nonisolated private final class DanmakuTextRenderer {
         let scale: CGFloat
     }
 
+    struct RasterJob: @unchecked Sendable {
+        let key: String
+        let line: CTLine
+        let size: CGSize
+        let baseline: CGFloat
+        let lineScale: CGFloat
+        let padding: CGFloat
+        let displayScale: CGFloat
+        let strokeWidth: CGFloat
+        let rgb: Int
+        let isRainbow: Bool
+    }
+
+    enum ImagePreparation {
+        case cached(CGImage)
+        case job(RasterJob)
+        case none
+    }
+
     private let layout: DanmakuLayout
     private let padding: CGFloat
     private let fonts: [DanmakuFontSize: UIFont]
-    private let colorSpace = CGColorSpaceCreateDeviceRGB()
-    private lazy var rainbow = CGGradient(
+    private static let colorSpace = CGColorSpaceCreateDeviceRGB()
+    private static let rainbow = CGGradient(
         colorsSpace: colorSpace,
         colors: [
             CGColor(red: 0.949, green: 0.314, blue: 0.620, alpha: 1),
@@ -82,7 +154,7 @@ nonisolated private final class DanmakuTextRenderer {
 
     init(layout: DanmakuLayout) {
         self.layout = layout
-        padding = ceil(layout.fontScale) + 1
+        padding = max(0.75, layout.fontScale) + 1
         fonts = [
             .small: .systemFont(ofSize: 14 * layout.fontScale, weight: .semibold),
             .medium: .systemFont(ofSize: 17 * layout.fontScale, weight: .semibold),
@@ -121,55 +193,70 @@ nonisolated private final class DanmakuTextRenderer {
         }
         guard advance > 0 else { return nil }
         // At 200% text size in a 25% region even a single line can otherwise disappear entirely.
-        let baseline = ceil(max(-font.descender, descent)) + padding
-        let height = ceil(max(font.ascender, ascent)) + padding + baseline
+        let pixel = layout.displayScale
+        let baseline = ceil((max(-font.descender, descent) + padding) * pixel) / pixel
+        let height = ceil((max(font.ascender, ascent) + padding + baseline) * pixel) / pixel
         let fit = min(1, layout.maximumLineHeight / height)
-        let size = CGSize(width: ceil((advance + 2 * padding) * fit), height: min(height, layout.maximumLineHeight))
+        let size = CGSize(
+            width: ceil((advance + 2 * padding) * fit * pixel) / pixel,
+            height: min(height, layout.maximumLineHeight))
         let line = Line(text: glyphs, size: size, baseline: baseline, scale: fit)
         if lines.count >= 256 { lines.removeAll(keepingCapacity: true) }
         lines[key] = line
         return line
     }
 
-    func image(for item: DanmakuDTO) -> CGImage? {
+    func prepareImage(for item: DanmakuDTO) -> ImagePreparation {
         let glyphs = Key(item)
         let rgb = Self.rgb(item.color)
-        let key =
-            "\(glyphs.font.rawValue):\(glyphs.moving):\(item.enableRainbow == true):\(rgb):\(glyphs.text)" as NSString
-        if let image = images.object(forKey: key) { return image }
-        guard let line = line(for: glyphs) else { return nil }
-        let scale = layout.displayScale
+        let key = "\(glyphs.font.rawValue):\(glyphs.moving):\(item.enableRainbow == true):\(rgb):\(glyphs.text)"
+        if let image = images.object(forKey: key as NSString) { return .cached(image) }
+        guard let line = line(for: glyphs) else { return .none }
+        return .job(
+            RasterJob(
+                key: key, line: line.text, size: line.size, baseline: line.baseline, lineScale: line.scale,
+                padding: padding, displayScale: layout.displayScale, strokeWidth: max(1.5, 2 * layout.fontScale),
+                rgb: rgb, isRainbow: item.enableRainbow == true))
+    }
+
+    func storeImage(_ image: CGImage, forKey key: String) {
+        images.setObject(image, forKey: key as NSString, cost: image.bytesPerRow * image.height)
+    }
+
+    static func rasterize(_ job: RasterJob) -> CGImage? {
+        let scale = job.displayScale
         guard
             let context = CGContext(
-                data: nil, width: Int(ceil(line.size.width * scale)), height: Int(ceil(line.size.height * scale)),
+                data: nil, width: max(1, Int((job.size.width * scale).rounded())),
+                height: max(1, Int((job.size.height * scale).rounded())),
                 bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
                 bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
             )
         else { return nil }
-        context.scaleBy(x: scale * line.scale, y: scale * line.scale)
+        context.setAllowsFontSmoothing(false)
+        context.setShouldSmoothFonts(false)
+        context.scaleBy(x: scale * job.lineScale, y: scale * job.lineScale)
         context.setLineJoin(.round)
-        context.setLineWidth(max(1.5, 2 * layout.fontScale))
-        context.textPosition = CGPoint(x: padding, y: line.baseline)
+        context.setLineWidth(job.strokeWidth)
+        context.textPosition = CGPoint(x: job.padding, y: job.baseline)
         context.setTextDrawingMode(.stroke)
-        let red = CGFloat(rgb >> 16) / 255
-        let green = CGFloat((rgb >> 8) & 255) / 255
-        let blue = CGFloat(rgb & 255) / 255
+        let red = CGFloat(job.rgb >> 16) / 255
+        let green = CGFloat((job.rgb >> 8) & 255) / 255
+        let blue = CGFloat(job.rgb & 255) / 255
         let dark = red * 0.299 + green * 0.587 + blue * 0.114 < 0.28
         context.setStrokeColor(gray: dark ? 1 : 0, alpha: 0.88)
-        CTLineDraw(line.text, context)
-        if item.enableRainbow == true, let gradient = rainbow {
+        CTLineDraw(job.line, context)
+        if job.isRainbow, let gradient = rainbow {
             context.setBlendMode(.sourceIn)
             context.drawLinearGradient(
-                gradient, start: .zero, end: CGPoint(x: line.size.width / line.scale, y: 0), options: [])
+                gradient, start: .zero, end: CGPoint(x: job.size.width / job.lineScale, y: 0), options: [])
             context.setBlendMode(.normal)
         }
         context.setFillColor(red: red, green: green, blue: blue, alpha: 1)
         context.setTextDrawingMode(.fill)
-        context.textPosition = CGPoint(x: padding, y: line.baseline)
-        CTLineDraw(line.text, context)
-        guard let image = context.makeImage() else { return nil }
-        images.setObject(image, forKey: key, cost: image.bytesPerRow * image.height)
-        return image
+        context.textPosition = CGPoint(x: job.padding, y: job.baseline)
+        CTLineDraw(job.line, context)
+        return context.makeImage()
     }
 
     // Rosales accepts RGB, RGBA, RRGGBB and RRGGBBAA. The viewer controls opacity.

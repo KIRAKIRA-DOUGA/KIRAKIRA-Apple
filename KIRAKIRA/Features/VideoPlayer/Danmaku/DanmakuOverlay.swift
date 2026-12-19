@@ -4,46 +4,56 @@ import SwiftUI
 struct DanmakuOverlay: View {
     enum Source {
         case playback(VideoPlaybackModel)
-        case preview(reduceMotion: Bool)
+        case preview(style: DanmakuStyle, opacity: Double, reduceMotion: Bool)
     }
 
     let items: [DanmakuDTO]
     let source: Source
     @Environment(\.scenePhase) private var phase
-    @ObservedObject private var settings = AppSettings.shared
+    @AppSetting(\.danmakuVisible) private var danmakuVisible
+    @AppSetting(\.danmakuOpacity) private var danmakuOpacity
+    @AppSetting(\.danmakuScale) private var danmakuScale
+    @AppSetting(\.danmakuSpeed) private var danmakuSpeed
+    @AppSetting(\.danmakuRegion) private var danmakuRegion
+    @AppSetting(\.danmakuRTL) private var danmakuRTL
+    @AppSetting(\.danmakuLTR) private var danmakuLTR
+    @AppSetting(\.danmakuTop) private var danmakuTop
+    @AppSetting(\.danmakuBottom) private var danmakuBottom
 
     var body: some View {
-        if settings.danmakuVisible, !items.isEmpty, phase != .background {
-            let modes = Set(
-                DanmakuPosition.allCases.filter { mode in
-                    switch mode {
-                    case .rtl: settings.danmakuRTL
-                    case .ltr: settings.danmakuLTR
-                    case .top: settings.danmakuTop
-                    case .bottom: settings.danmakuBottom
-                    }
-                })
-            if !modes.isEmpty {
-                let style = DanmakuStyle(
-                    scale: settings.danmakuScale, speed: settings.danmakuSpeed, region: settings.danmakuRegion,
-                    modes: modes)
-                Group {
-                    switch source {
-                    case .playback(let model):
-                        if let item = model.player.currentItem {
+        if !items.isEmpty, phase != .background {
+            Group {
+                switch source {
+                case .playback(let model):
+                    if danmakuVisible, let item = model.player.currentItem {
+                        let modes = Set(
+                            DanmakuPosition.allCases.filter { mode in
+                                switch mode {
+                                case .rtl: danmakuRTL
+                                case .ltr: danmakuLTR
+                                case .top: danmakuTop
+                                case .bottom: danmakuBottom
+                                }
+                            })
+                        if !modes.isEmpty {
+                            let style = DanmakuStyle(
+                                scale: danmakuScale, speed: danmakuSpeed,
+                                region: danmakuRegion, modes: modes)
                             DanmakuLayerView(
-                                items: items, style: style, opacity: settings.danmakuOpacity,
+                                items: items, style: style, opacity: danmakuOpacity,
                                 item: item, position: model.elapsed)
                         }
-                    case .preview(let reduceMotion):
+                    }
+                case .preview(let style, let opacity, let reduceMotion):
+                    if !style.modes.isEmpty {
                         DanmakuLayerView(
-                            items: items, style: style, opacity: settings.danmakuOpacity,
+                            items: items, style: style, opacity: opacity,
                             reduceMotion: reduceMotion)
                     }
                 }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
             }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 }
@@ -84,12 +94,16 @@ final class DanmakuRenderView: UIView {
     private var style: DanmakuStyle?
     private var reduceMotion = false
     private var layout: DanmakuLayout?
+    private var installedLayout: DanmakuLayout?
     private var renderer: DanmakuRenderer?
     private(set) var preparation: Task<Void, Never>?
+    private var generation = 0
     private var position: TimeInterval = 0
     private var refreshAt: TimeInterval = 0
     private var layers: [Int: CALayer] = [:]
+    private var layerModes: [Int: DanmakuPosition] = [:]
     private var pool: [CALayer] = []
+    private var previewAnimations: [Int: (beginTime: CFTimeInterval, duration: TimeInterval)] = [:]
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -113,11 +127,12 @@ final class DanmakuRenderView: UIView {
         if viewport.opacity != alpha {
             updateLayers { viewport.opacity = alpha }
         }
-        let changed =
-            self.item !== item || self.items != items || self.style != style || self.reduceMotion != reduceMotion
+        let resetRequired =
+            self.item !== item || self.items != items || self.reduceMotion != reduceMotion
+        let styleChanged = self.style != style
         let jumped = position < self.position || position - self.position >= DanmakuRenderer.lookahead
         self.position = position
-        if changed {
+        if resetRequired {
             invalidateSchedule()
             self.items = items
             self.style = style
@@ -134,8 +149,11 @@ final class DanmakuRenderView: UIView {
                 }
             }
             setNeedsLayout()
+        } else if styleChanged {
+            self.style = style
+            updateLayout()
         } else if jumped || position >= refreshAt {
-            updateWindow()
+            updateWindow(cancelExisting: jumped)
         }
     }
 
@@ -146,6 +164,10 @@ final class DanmakuRenderView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        updateLayout()
+    }
+
+    private func updateLayout() {
         guard window != nil, let style else { return }
         guard !bounds.isEmpty else {
             invalidateSchedule()
@@ -163,9 +185,8 @@ final class DanmakuRenderView: UIView {
             clock.frame = viewport.bounds
         }
         guard layout != target else { return }
-        invalidateSchedule()
         layout = target
-        renderer = DanmakuRenderer(items: items, layout: target)
+        applyScalePreview()
         updateWindow()
     }
 
@@ -189,36 +210,81 @@ final class DanmakuRenderView: UIView {
     }
 
     private func invalidateSchedule() {
+        generation &+= 1
         preparation?.cancel()
         preparation = nil
         renderer = nil
         layout = nil
+        installedLayout = nil
         refreshAt = 0
+        previewAnimations.removeAll(keepingCapacity: true)
         updateLayers {
             for layer in layers.values { recycle(layer) }
         }
         layers.removeAll(keepingCapacity: true)
+        layerModes.removeAll(keepingCapacity: true)
     }
 
-    private func updateWindow() {
-        guard let renderer, let layout, position.isFinite, position >= 0 else { return }
-        preparation?.cancel()
-        // Coalesce ordinary ticks while a batch is being drawn. A seek can still supersede it.
+    private func applyScalePreview() {
+        guard let installed = installedLayout, let target = layout, installed.size == target.size,
+            installed.fontScale > 0
+        else { return }
+        let ratio = target.fontScale / installed.fontScale
+        updateLayers {
+            for (index, layer) in layers {
+                if abs(ratio - 1) < 0.0001 {
+                    layer.setAffineTransform(.identity)
+                } else {
+                    let mode = layerModes[index] ?? .rtl
+                    let tx: CGFloat
+                    let ty: CGFloat
+                    switch mode {
+                    case .rtl, .ltr:
+                        tx = 0
+                        ty = 0
+                    case .top:
+                        tx = (1 - ratio) * layer.bounds.width / 2
+                        ty = 0
+                    case .bottom:
+                        tx = (1 - ratio) * layer.bounds.width / 2
+                        ty = (1 - ratio) * layer.bounds.height
+                    }
+                    layer.setAffineTransform(CGAffineTransform(a: ratio, b: 0, c: 0, d: ratio, tx: tx, ty: ty))
+                }
+            }
+        }
+    }
+
+    private func updateWindow(cancelExisting: Bool = false) {
+        guard let layout, position.isFinite, position >= 0 else { return }
+        if preparation != nil {
+            guard cancelExisting else { return }
+            preparation?.cancel()
+        }
+        if renderer == nil {
+            renderer = DanmakuRenderer(items: items, layout: layout)
+        }
+        guard let renderer else { return }
+        let generation = self.generation
+        // Coalesce ordinary ticks and rapid style drags while a batch is being drawn.
         refreshAt = .infinity
         preparation = Task { [weak self, position] in
-            guard let batch = try? await renderer.batch(at: position), !Task.isCancelled,
-                let self, self.renderer === renderer
+            guard let batch = try? await renderer.batch(at: position, layout: layout), !Task.isCancelled,
+                let self, self.generation == generation
             else { return }
             self.preparation = nil
             self.refreshAt = batch.refreshAt
             self.updateLayers { self.install(batch.sprites, layout: layout) }
-            if self.position >= batch.refreshAt { self.updateWindow() }
+            if self.layout != layout || self.position >= batch.refreshAt {
+                self.updateWindow()
+            }
         }
     }
 
     private func recycle(_ layer: CALayer) {
         layer.removeFromSuperlayer()
         layer.removeAllAnimations()
+        layer.transform = CATransform3DIdentity
         layer.contents = nil
         if pool.count < 48 { pool.append(layer) }
     }
@@ -228,16 +294,29 @@ final class DanmakuRenderView: UIView {
         for (index, layer) in layers where !required.contains(index) {
             recycle(layer)
             layers[index] = nil
+            layerModes[index] = nil
         }
+        let layoutChanged = installedLayout != layout
+        installedLayout = layout
         for sprite in sprites {
             let flight = sprite.flight
-            if let existing = layers[flight.index] {
+            let existing = layers[flight.index]
+            if let existing, !layoutChanged {
                 // A backward seek may have rebuilt the same flight from a different pre-roll.
                 if existing.position.y != flight.top { existing.position.y = flight.top }
                 continue
             }
-            let layer = pool.popLast() ?? CALayer()
-            layer.anchorPoint = .zero
+            let layer: CALayer
+            if let existing {
+                existing.removeAllAnimations()
+                layer = existing
+            } else {
+                layer = pool.popLast() ?? CALayer()
+                layer.anchorPoint = .zero
+                clock.addSublayer(layer)
+                layers[flight.index] = layer
+            }
+            layer.transform = CATransform3DIdentity
             layer.bounds = CGRect(origin: .zero, size: flight.size)
             layer.contentsScale = layout.displayScale
             layer.contents = sprite.image
@@ -245,8 +324,7 @@ final class DanmakuRenderView: UIView {
             // Keep newer messages in front within each group, even after a backward seek.
             layer.zPosition = (flight.mode.moving ? 0 : 1) + CGFloat(flight.index) / CGFloat(items.count)
             layer.position = CGPoint(x: flight.left(at: flight.start, width: layout.size.width), y: flight.top)
-            clock.addSublayer(layer)
-            layers[flight.index] = layer
+            layerModes[flight.index] = flight.mode
 
             if item == nil && (!flight.mode.moving || reduceMotion) {
                 layer.position.x = flight.left(at: flight.start + flight.duration / 2, width: layout.size.width)
@@ -270,10 +348,26 @@ final class DanmakuRenderView: UIView {
             if item != nil {
                 animation.beginTime = flight.start == 0 ? AVCoreAnimationBeginTimeAtZero : flight.start
             } else {
-                animation.beginTime = CACurrentMediaTime() - flight.duration * 0.25
+                let now = CACurrentMediaTime()
+                let progress: Double
+                if let previous = previewAnimations[flight.index], previous.duration > 0 {
+                    let elapsed = (now - previous.beginTime).truncatingRemainder(dividingBy: previous.duration)
+                    progress = elapsed >= 0 ? elapsed / previous.duration : elapsed / previous.duration + 1
+                } else {
+                    progress = 0.25
+                }
+                let beginTime = now - flight.duration * progress
+                animation.beginTime = beginTime
                 animation.repeatCount = .infinity
+                previewAnimations[flight.index] = (beginTime, flight.duration)
             }
             layer.add(animation, forKey: "flight")
+        }
+        if item == nil {
+            previewAnimations = previewAnimations.filter { layers[$0.key] != nil }
+        }
+        if self.layout != layout {
+            applyScalePreview()
         }
     }
 }

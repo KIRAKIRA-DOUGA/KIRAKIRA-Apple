@@ -11,6 +11,11 @@ nonisolated struct DanmakuLayout: Equatable, Sendable {
 
     var maximumLineHeight: CGFloat { size.height - Self.verticalGap }
 
+    func hasSameTextMetrics(as other: DanmakuLayout) -> Bool {
+        size.width == other.size.width && maximumLineHeight == other.maximumLineHeight
+            && displayScale == other.displayScale && fontScale == other.fontScale
+    }
+
     init(
         viewport: CGSize, displayScale: CGFloat = 2, fontScale: Double = 1, speed: Double = 1, region: Int = 100,
         modes: Set<DanmakuPosition> = Set(DanmakuPosition.allCases), isPreview: Bool = false

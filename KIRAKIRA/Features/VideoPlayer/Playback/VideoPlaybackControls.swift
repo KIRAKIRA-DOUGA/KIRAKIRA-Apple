@@ -40,7 +40,7 @@ struct VideoPlaybackControls: View {
             NavigationStack {
                 Group {
                     switch destination {
-                    case .danmaku: SettingsDanmakuView(title: destination.title)
+                    case .danmaku: SettingsDanmakuView(title: destination.title, showsPreview: false)
                     case .player: SettingsPlayerView(title: destination.title)
                     }
                 }

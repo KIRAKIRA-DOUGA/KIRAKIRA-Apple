@@ -26,7 +26,7 @@ final class ToastWindowController {
             window.windowLevel = .alert + 1
             window.backgroundColor = .clear
             window.isUserInteractionEnabled = false
-            window.overrideUserInterfaceStyle = AppSettings.shared.globalColorScheme.uiColorScheme
+            window.overrideUserInterfaceStyle = AppSettings.shared.globalColorScheme.wrappedValue.uiColorScheme
             self.window = window
         }
 
