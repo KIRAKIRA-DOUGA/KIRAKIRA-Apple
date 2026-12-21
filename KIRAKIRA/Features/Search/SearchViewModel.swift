@@ -50,8 +50,7 @@ final class SearchViewModel {
             // Ignore a late tap on a suggestion from a previous query.
             let additions = newValue.filter { !tokens.contains($0) }
             if !additions.isEmpty {
-                let available = tagSuggestions.value ?? recentTagSuggestions
-                guard additions.allSatisfy(available.contains) else { return }
+                guard let available = tagSuggestions.value, additions.allSatisfy(available.contains) else { return }
                 // Clear the draft before a native completion can also trigger Return.
                 query = ""
             }
@@ -100,19 +99,11 @@ final class SearchViewModel {
         )
     }
 
-    var recentTagSuggestions: [VideoTag] {
+    var recentTagHistory: [SearchHistoryEntry] {
         guard scope == .tag, !isComposingIME, trimmedQuery.isEmpty, tokens.isEmpty, case .idle = tagSuggestions else {
             return []
         }
-        var seen = Set<Int>()
-        var result: [VideoTag] = []
-        for entry in history where entry.keyword == nil {
-            for tag in entry.tags where tag.tagId > 0 && seen.insert(tag.tagId).inserted {
-                result.append(tag)
-                if result.count == 6 { return result }
-            }
-        }
-        return result
+        return Array(history.lazy.filter { $0.keyword == nil && !$0.tags.isEmpty }.prefix(6))
     }
 
     var sortedResults: [ThumbVideoItem] {

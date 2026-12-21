@@ -90,21 +90,15 @@ private struct SearchContentView: View {
 
     private var home: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                if !viewModel.history.isEmpty {
-                    SearchHistoryView(viewModel: viewModel)
-                }
-
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(.category)
-                        .font(.headline)
-                    LazyVGrid(columns: columns, spacing: 10) {
-                        ForEach(Category.allCases) { category in
-                            NavigationLink(value: category) {
-                                CategoryCard(name: category.name, icon: category.systemImage, color: category.color)
-                            }
-                            .buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(.category)
+                    .font(.headline)
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(Category.allCases) { category in
+                        NavigationLink(value: category) {
+                            CategoryCard(name: category.name, icon: category.systemImage, color: category.color)
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }

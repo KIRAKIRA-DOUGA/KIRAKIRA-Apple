@@ -739,14 +739,23 @@ final class SearchViewModelTests {
     }
 
     @Test
-    func recentTagSuggestionsDeduplicateLimitAndAllowSelection() {
+    func recentTagHistoryPreservesMultiTagEntriesAndClearsOnSelection() {
         let store = SearchHistoryStore(defaults: defaults)
         let session = MockSearchSession()
-        // Record entries so the newest entries contain duplicates and >6 distinct tags total.
-        _ = store.record(SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(1), SearchTestSupport.tag(2)]), owner: session.searchHistoryOwner)
-        _ = store.record(SearchHistoryEntry(keyword: "kw", tags: []), owner: session.searchHistoryOwner)
-        _ = store.record(SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(3), SearchTestSupport.tag(4)]), owner: session.searchHistoryOwner)
-        _ = store.record(SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(5), SearchTestSupport.tag(6), SearchTestSupport.tag(7), SearchTestSupport.tag(3)]), owner: session.searchHistoryOwner)
+        let owner = session.searchHistoryOwner
+        let entries = [
+            SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(1)]),
+            SearchHistoryEntry(keyword: "kw", tags: []),
+            SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(2), SearchTestSupport.tag(3)]),
+            SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(4), SearchTestSupport.tag(5)]),
+            SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(6)]),
+            SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(7)]),
+            SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(8)]),
+            SearchHistoryEntry(keyword: nil, tags: [SearchTestSupport.tag(9), SearchTestSupport.tag(10)]),
+        ]
+        for entry in entries {
+            _ = store.record(entry, owner: owner)
+        }
 
         let model = SearchViewModel(
             service: MockVideoSearchService(),
@@ -757,13 +766,15 @@ final class SearchViewModelTests {
         model.sessionDidChange()
         model.scope = .tag
 
-        #expect(model.recentTagSuggestions.map(\.tagId) == [5, 6, 7, 3, 4, 1])
+        #expect(model.recentTagHistory.count == 6)
+        #expect(model.recentTagHistory.first?.tags.map(\.tagId) == [9, 10])
+        #expect(model.recentTagHistory.allSatisfy { $0.keyword == nil && !$0.tags.isEmpty })
 
-        let chosen = model.recentTagSuggestions[0]
-        model.searchTokens.append(chosen)
+        let chosen = model.recentTagHistory[0]
+        model.useHistory(chosen)
 
-        #expect(model.searchTokens == [chosen])
-        #expect(model.submitted == .tags([5]))
-        #expect(model.recentTagSuggestions.isEmpty)
+        #expect(model.searchTokens == chosen.tags)
+        #expect(model.submitted == .tags([9, 10]))
+        #expect(model.recentTagHistory.isEmpty)
     }
 }

@@ -1,3 +1,4 @@
+import Flow
 import SwiftUI
 import UIKit
 
@@ -9,6 +10,7 @@ struct SearchInputModifier: ViewModifier {
     @State private var isSearchPresented = false
     @FocusState private var isSearchFocused: Bool
     @State private var searchField = WeakSearchField()
+    @State private var isConfirmingClearHistory = false
 
     func body(content: Content) -> some View {
         content
@@ -97,6 +99,27 @@ struct SearchInputModifier: ViewModifier {
         viewModel.isComposingIME = false
     }
 
+    private var recentSearchHeader: some View {
+        HStack {
+            Text(.searchRecent)
+                .fontWeight(.semibold)
+            Spacer()
+            Button(.searchHistoryClear) {
+                isConfirmingClearHistory = true
+            }
+            .fontWeight(.regular)
+            .confirmationDialog(
+                .searchHistoryClearTitle, isPresented: $isConfirmingClearHistory, titleVisibility: .visible
+            ) {
+                Button(.searchHistoryClearAction, role: .destructive) { viewModel.clearHistory() }
+                Button(.actionCancel, role: .cancel) {}
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(Color(.secondaryLabel))
+        .textCase(nil)
+    }
+
     @ViewBuilder
     private var searchSuggestions: some View {
         switch viewModel.scope {
@@ -112,6 +135,15 @@ struct SearchInputModifier: ViewModifier {
                                 .foregroundStyle(Color(.secondaryLabel))
                         }
                         .searchCompletion(keyword)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button(.searchHistoryRemove, systemImage: "trash", role: .destructive) {
+                                viewModel.removeHistory(SearchHistoryEntry(keyword: keyword, tags: []))
+                            }
+                        }
+                    }
+                } header: {
+                    if viewModel.trimmedQuery.isEmpty {
+                        recentSearchHeader
                     }
                 }
                 .listSectionSeparator(.hidden)
@@ -149,12 +181,42 @@ struct SearchInputModifier: ViewModifier {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
             case .idle:
-                if !viewModel.recentTagSuggestions.isEmpty {
+                if !viewModel.recentTagHistory.isEmpty {
                     Section {
-                        ForEach(viewModel.recentTagSuggestions) { tag in
-                            tagSuggestionRow(tag, systemImage: "clock.arrow.circlepath")
-                                .searchCompletion(tag)
+                        ForEach(viewModel.recentTagHistory) { entry in
+                            Button {
+                                isSearchFocused = false
+                                viewModel.useHistory(entry)
+                            } label: {
+                                Label {
+                                    HFlow(itemSpacing: 6, rowSpacing: 6) {
+                                        ForEach(entry.tags) { tag in
+                                            Text(verbatim: tag.displayName(locale: locale))
+                                                .font(.body)
+                                                .foregroundStyle(Color(.label))
+                                                .lineLimit(1)
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(
+                                                    Color(.secondarySystemFill),
+                                                    in: .rect(cornerRadius: 6, style: .continuous)
+                                                )
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                } icon: {
+                                    Image(systemName: "clock.arrow.circlepath")
+                                        .foregroundStyle(Color(.secondaryLabel))
+                                }
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(.searchHistoryRemove, systemImage: "trash", role: .destructive) {
+                                    viewModel.removeHistory(entry)
+                                }
+                            }
                         }
+                    } header: {
+                        recentSearchHeader
                     }
                     .listSectionSeparator(.hidden)
                 }
@@ -162,7 +224,7 @@ struct SearchInputModifier: ViewModifier {
         }
     }
 
-    private func tagSuggestionRow(_ tag: VideoTag, systemImage: String = "tag") -> some View {
+    private func tagSuggestionRow(_ tag: VideoTag) -> some View {
         let name = tag.displayName(locale: locale)
         return Label {
             VStack(alignment: .leading) {
@@ -175,7 +237,7 @@ struct SearchInputModifier: ViewModifier {
                 }
             }
         } icon: {
-            Image(systemName: systemImage)
+            Image(systemName: "tag")
                 .foregroundStyle(Color(.secondaryLabel))
         }
     }
